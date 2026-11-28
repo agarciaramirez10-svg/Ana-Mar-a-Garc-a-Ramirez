@@ -71,6 +71,9 @@ table{width:100%;border-collapse:collapse;font-size:.93rem}
 th{font:600 .8rem var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
 td{padding:10px 8px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
 td.p{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;padding-right:0}
+.veg{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--ok);border:1px solid var(--ok);border-radius:4px;padding:0 4px;white-space:nowrap}
+.info{margin:0 0 16px;padding-left:18px;color:var(--muted);font-size:.92rem}
+.info li{margin:3px 0}
 .pair{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:4px}
 .pair .dish{font-weight:600}
 .pair .dish small{font-weight:400;color:var(--muted)}
@@ -124,16 +127,26 @@ td.p{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;paddi
 <!-- CARTA VINI -->
 <section id="carta" hidden>
   <h2>Carta dei vini FM</h2>
-  <p class="lead">I 18 vini della carta Pienissimo: uva, zona, prezzo e una frase semplice da dire al cliente. Calice da 125 ml.</p>
+  <p class="lead">I 18 vini della carta di FM (QR code Pienissimo), con prezzi e descrizioni presi dalla carta. Calice da 125 ml.</p>
   <div class="chips" id="wineCats"></div>
   <div id="wines"></div>
-  <div class="note"><b>Da chiedere a Lisa e Fabrizio:</b> per Franciacorta Ca' del Faro, Sangiovese Il Teatro Atto II e Rubicone Bianco Aulente la carta non ha la descrizione. In carta non c'è nemmeno un vino dolce da dessert.</div>
+  <div class="note"><b>Da chiedere a Lisa e Fabrizio:</b> del Franciacorta Ca' del Faro non ho trovato informazioni affidabili, né in carta né sul web. Fatti mostrare la bottiglia. In carta non c'è nemmeno un vino dolce da dessert.</div>
 </section>
 
 <!-- MENU -->
 <section id="menu" hidden>
   <h2>Menu FM</h2>
-  <p class="lead">Ingredienti e prezzi dalle foto del menu. Le voci con <span class="star">★</span> sono quelle che hai evidenziato in giallo.</p>
+  <p class="lead">Il menu completo, ricopiato dalle tue foto. Le voci con <span class="star">★</span> sono quelle che hai evidenziato in giallo.</p>
+  <h3>Regole da sapere</h3>
+  <ul class="info">
+    <li>Il locale è aperto tutti i giorni dalle 7:00 alle 23:45.</li>
+    <li>Il menu della sera (C*ket) parte dalle 17. L'Apero Box si serve dalle 17 alle 21.</li>
+    <li>Il menu della sera ha gli stessi primi, piatti unici, bruschettone, mozzarelle, piade e toast, con gli stessi prezzi, più i C*ketti. Nelle foto della sera non ci sono Insalatona, Insalata Special, Special Chicken e Greca: chiedi se la sera si servono.</li>
+    <li>L'aperitivo si serve fino alle 20:30. Per consumazioni sotto i 6 € gli stuzzichini si danno solo su richiesta e costano 2 €.</li>
+    <li>Servizio e coperto sono compresi. Con le insalate e i piatti unici si serve un cestino di pane.</li>
+    <li>I piatti possono contenere tracce di frutta a guscio, semi oleosi, arachidi, soia, sesamo, glutine e latticini. Per allergie e intolleranze: chiedi sempre, non rispondere a memoria.</li>
+    <li>Nella vetrina della caffetteria ci sono dolci gluten free e vegani. Le proposte del giorno della pasticceria si chiedono ai ragazzi di sala.</li>
+  </ul>
   <div class="chips" id="menuModes">
     <button class="chip" data-mode="quiz" aria-pressed="true">Quiz</button>
     <button class="chip" data-mode="list" aria-pressed="false">Consulta</button>
@@ -192,7 +205,7 @@ const PLAN=[
  {w:"Settimana 2",d:"8-14 dicembre",t:[["m3","Modulo 3 · I vitigni","Autoctoni, internazionali, cuvée"],["m4","Modulo 4 · Le bollicine","Metodo Classico, Charmat, ancestrale"],["q34","Quiz moduli 3 e 4",""],["men1","Menu: piatti del giorno","Fai il quiz Menu sulla categoria Cucina"]]},
  {w:"Settimana 3",d:"15-21 dicembre",t:[["m5","Modulo 5 · Champagne, Franciacorta, dosaggi","Brut, Extra Dry e la trappola"],["m6","Modulo 6 · Denominazioni e zone","DOCG, DOC, IGT, l'Emilia-Romagna"],["q56","Quiz moduli 5 e 6",""],["men2","Menu: la sera e i C*ketti","Quiz Menu sulla categoria Sera"],["cv1","Carta vini: bollicine e bianchi","Leggi la sezione Carta vini, filtro Bollicine e Bianchi"]]},
  {w:"Settimana 4",d:"22-28 dicembre",t:[["m7","Modulo 7 · Degustare, servire, conservare","Vista, naso, bocca. Temperature"],["m8","Modulo 8 · Abbinamenti","Le 4 regole e le 3 domande"],["m9","Modulo 9 · Davanti al cliente","Cosa dire e cosa non dire mai"],["q789","Quiz moduli 7, 8 e 9",""],["men3","Menu: cocktail e birre","Quiz Menu sulla categoria Bar, con le voci ★"],["cv2","Carta vini: rosati e rossi","Leggi la sezione Carta vini, filtro Rosati e Rossi"]]},
- {w:"Ripasso finale",d:"29-31 dicembre",t:[["rip","Ripasso misto","Quiz vino su tutti i moduli: obiettivo 80%"],["abb","Abbinamenti FM","Ripeti ad alta voce un consiglio per 5 piatti"],["cvq","Quiz Carta FM","Obiettivo 100%: sono i vini che venderai davvero"],["cvd","Domande a Lisa e Fabrizio","Descrizioni mancanti e vino da dessert"]]}
+ {w:"Ripasso finale",d:"29-31 dicembre",t:[["rip","Ripasso misto","Quiz vino su tutti i moduli: obiettivo 80%"],["abb","Abbinamenti FM","Ripeti ad alta voce un consiglio per 5 piatti"],["cvq","Quiz Carta FM","Obiettivo 100%: sono i vini che venderai davvero"],["cvd","Domande a Lisa e Fabrizio","Franciacorta Ca' del Faro e vino da dessert"]]}
 ];
 let done=store.get("fm-plan",{});
 function renderPlan(){
@@ -252,9 +265,11 @@ const Q=[
 [9,"Il cliente sbaglia il nome di un vino. Cosa fai?",["Lo correggo subito","Uso io il nome giusto senza sottolinearlo","Rido","Faccio finta di niente e porto un altro vino"],1,"Non metterlo mai in imbarazzo davanti agli altri."],
 ["C","Quanto costa un calice di bollicine a FM?",["5 €","6 €","7 €","9 €"],2,"Trento DOC, Natusia e Franciacorta al calice costano 7 €. Bianchi e rossi al calice 6 €."],
 ["C","Quanto costa un calice di bianco o di rosso?",["5 €","6 €","7 €","8 €"],1,"Tutti i calici di fermi costano 6 € (125 ml)."],
-["C","Un cliente vuole bollicine al calice per l'aperitivo. Cosa proponi?",["Champagne Diebolt-Vallois","Trento DOC Ascendum o Natusia","Moscato Giallo","Valpolicella"],1,"Due opzioni, come dice il modulo 9. Lo Champagne c'è solo in bottiglia (70 €)."],
+["C","Un cliente vuole bollicine al calice per l'aperitivo. Cosa proponi?",["Champagne Diebolt-Vallois","Trento DOC Ascendum o Natusia","Moscato Giallo","Valpolicella"],1,"Due opzioni, come dice il modulo 9. Al calice c'è anche il Franciacorta. Lo Champagne c'è solo in bottiglia (70 €)."],
 ["C","Il Moscato Giallo Pfefferer è…",["Dolce, perfetto con la tenerina","Secco e aromatico","Un rosso","Uno spumante"],1,"La trappola: si chiama Moscato ma è secco. Profuma di pesca e albicocca."],
-["C","Il calice di rosso della Romagna è…",["Barbera Pelisa","Rosso Conero","Sangiovese di Romagna Balitore","Valpolicella Rio Albo"],2,"Sangiovese in purezza di Modigliana, strutturato, 12 mesi in legno."],
+["C","Quale di questi calici è un Sangiovese di Romagna?",["Barbera Pelisa","Rosso Conero","Balitore – Balia di Zola","Valpolicella Rio Albo"],2,"Balitore: Sangiovese di Modigliana, strutturato, 12 mesi in legno. Anche l'Atto II (Il Teatro) è un Sangiovese di Romagna, ma fatto solo in acciaio: più fresco."],
+["C","Due Sangiovese di Romagna al calice: che differenza c'è?",["Nessuna","Balitore affina in legno ed è strutturato, Atto II solo acciaio ed è più fresco","Atto II è un bianco","Balitore è frizzante"],1,"Per la lasagna o un piatto semplice: Atto II. Per formaggi stagionati e carni: Balitore."],
+["C","Che uve ci sono nell'Aulente di San Patrignano?",["Sangiovese","Chardonnay e Sauvignon Blanc","Glera","Garganega"],1,"Rubicone Bianco IGT, dalle colline di Coriano (Rimini)."],
 ["C","Quale bianco consigli con l'Insalata Special (salmone affumicato)?",["Ribolla Gialla Il Tasso","Barbera Pelisa","Langhe Nebbiolo","Custoza"],0,"La carta consiglia la Ribolla proprio con il pesce affumicato."],
 ["C","Che uva c'è nel Soave San Michele?",["Glera","Garganega","Verdicchio","Chardonnay"],1,"Garganega in purezza, da suoli vulcanici."],
 ["C","Rosso morbido, poco tannico, fatto in acciaio, ottimo con il pollo?",["Valpolicella Rio Albo","Langhe Nebbiolo","Sangiovese Balitore","Barbera Pelisa"],0,"Corvina, Corvinone e Rondinella. Il Nebbiolo invece è tannico."],
@@ -302,92 +317,119 @@ function renderModChips(){
 /* ---------- MENU ---------- */
 // [categoria, sezione, nome, descrizione, prezzo, evidenziato]
 const M=[
-["Cucina","Bruschettone","Bruschetta acciughe","pane di San Patrignano, acciughe, burro e pomodorini","12"],
-["Cucina","Bruschettone","Bruschetta mozzarella","pane di San Patrignano, pomodorini, mozzarella, origano e olio evo","11"],
-["Cucina","Bruschettone","Bruschetta mortadella","pane di San Patrignano, mortadella, olio evo","11"],
-["Cucina","Bruschettone","Bruschetta carciofi","pane di San Patrignano, stracciatella, carciofi romani e ciccioli","13"],
-["Cucina","Bruschettone","Bruschetta culatta","pane di San Patrignano, stracciatella, menta, zucchine e culatta emiliana","14"],
-["Cucina","Piade","Piada La Tradizionale","prosciutto crudo, squacquerone e rucola","9,9"],
-["Cucina","Piade","Piada La Speciale","Bucciato di Romagna, rucola e verdure grigliate","9,9"],
-["Cucina","Piade","Piada La Speciale +","come La Speciale, con prosciutto di Praga","10,5"],
-["Cucina","Ricchi toast","Maxi Avocado Toast","scamorza, salmone, avocado, lime, senape, semi di sesamo nero","14,5"],
-["Cucina","Ricchi toast","Maxi Praga Toast","prosciutto di Praga, fontina artigianale, maionese alle erbe","12"],
-["Cucina","Ricchi toast","Maxi Tosco Toast","salame toscano, zucchine grigliate, caciocavallo, carciofini, maionese e crema di peperoncini","13"],
-["Cucina","Ricchi toast","Club Sandwich","pollo alla senape, salsa caesar, cuore di lattuga, pomodoro, cipolla tropea, bacon, scamorza","14"],
-["Cucina","Primi","Lasagna al ragù","","10"],
-["Cucina","Primi","Cannelloni ricotta e spinaci","con ratatouille di verdure e parmigiano","10"],
-["Cucina","Primi","Pici cacio e pepe","","11"],
-["Cucina","Primi","Ravioli spinaci e doppia ricotta","ai 3 pomodori","12,50"],
-["Cucina","Piatti unici","Mix di cereali con legumi","legumi e verdure","10"],
-["Cucina","Piatti unici","Bowl Proteica","misticanza, mix di cereali e legumi, pollo, uovo sodo, tonno, verdure e pomodorini","13"],
-["Cucina","Piatti unici","Bowl Salmone","misticanza, salmone, mix di cereali e legumi, uovo sodo, verdure, pomodorini","15"],
-["Cucina","Piatti unici","Tagliata di pollo","con verdure al salto","13"],
-["Cucina","Piatti unici","Chicke'n'Cheese","cotoletta di pollo con rucola, pomodori e feta","13"],
-["Cucina","Insalate","Piatto Vegetariano","insalatina di verdure, patate alla paprika, verdure al salto, semi oleosi, assaggio di cereale e vellutata","13"],
-["Cucina","Insalate","Insalatona","insalata mista, pomodori, mozzarella, tonno e uovo","12"],
-["Cucina","Insalate","Insalata di pollo allo zenzero","misticanza, cavolo viola e semi oleosi","12"],
-["Cucina","Insalate","Insalata Special","misticanza, salmone affumicato, avocado, finocchi e ratatouille di verdure","16,5"],
-["Cucina","Insalate","Insalata Special Chicken","misticanza, petto di pollo alla senape, avocado, finocchi, ratatouille di verdure, semi oleosi","14"],
-["Cucina","Insalate","Insalata Greca","misticanza, feta, melanzane sott'olio, olive, pomodorini e cetrioli","14"],
-["Cucina","Senza glutine","Crescione senza glutine","pomodoro e mozzarella / spinaci, grana e mozzarella","9,5"],
-["Cucina","Dolci","Tenerina al cioccolato","con panna o crema 5,5","4"],
-["Cucina","Dolci","Caffè Goloso","crema pasticcera, zabaione e cantuccio","3,5"],
-["Cucina","Dolci","Tagliata di frutta","con yogurt greco e semi oleosi","9"],
-["Sera","C*ketti (dalle 17)","Peperoncini piccanti","ripieni di acciughe, 6 pezzi, con pane di San Patrignano","10"],
-["Sera","C*ketti (dalle 17)","Pecorino romagnolo","con noci e confettura, servito con pane di San Patrignano","10"],
-["Sera","C*ketti (dalle 17)","Spianata","con mortadella, pistacchio e olio evo","6"],
-["Sera","C*ketti (dalle 17)","Erbazzone","emiliano o vegetariano","3"],
-["Sera","C*ketti (dalle 17)","Coppa piacentina","con peperoncini ripieni, squacquerone e piada","13"],
-["Sera","C*ketti (dalle 17)","Bortolacci","ravioli piastrati ripieni di squacquerone e rucola, 3 pezzi, serviti con culatta","12"],
-["Sera","C*ketti (dalle 17)","Alette di pollo","speziate, 6 pezzi, con maionese al pepe","8"],
-["Sera","C*ketti (dalle 17)","Per tre! 6 pezzi","crostini di pane nero ai semi tostati (3+3)","12"],
-["Sera","Aperitivo","Apero Box","per 2 persone, dalle 17 alle 21: pane e salame, erbazzone, trancio di pizza, pop-spice-corn, mini patatine e Fonzies","9,90",1],
-["Bar","Spritz","Spritz Aperol","","6,50"],
-["Bar","Spritz","Spritz","Campari, Cynar o Select","7,50"],
-["Bar","Spritz","Spritz Orange","Aperol o Campari e spremuta d'arance bio","8,00",1],
-["Bar","Spritz","Spritz Salentino","Aperol, ginger beer, cannella","8,00"],
-["Bar","Spritz","Spritz Uva","succo d'uva, prosecco, ginger beer (in stagione)","8,00"],
-["Bar","Spritz","BBB Spritz","aperitivo amaricante Di Baldo, prosecco, soda","9,00"],
-["Bar","Classici","Hugo","sciroppo ai fiori di sambuco, prosecco, succo di limone","7,00"],
-["Bar","Classici","Mimosa","spremuta d'arance, prosecco","7,00"],
-["Bar","Classici","Moscow Sbagliato","vodka, spremuta, ginger beer e zenzero","9,00"],
-["Bar","Classici","Negroni Sbagliato","","8,50"],
-["Bar","Specials","Gin Tonic Malfy","Malfy pompelmo, Citadelle, Nordes o Baladin, con tonica premium","10,00"],
-["Bar","Specials","Gin Tonic Gin Mare","Gin Mare o Hendrick's, con tonica premium","12,00"],
-["Bar","Specials","Gin Tonic Dry Di Baldo","gin artigianale Dry Di Baldo, tonica premium","12,00",1],
-["Bar","Specials","Gin Tonic Paracelso","gin artigianale Paracelso Di Baldo","15,00"],
+["Cucina","Le bruschettone","Bruschetta con acciughe","pane di San Patrignano, acciughe, burro e pomodorini","12"],
+["Cucina","Le bruschettone","Bruschetta con mozzarella","pane di San Patrignano, pomodorini, mozzarella, origano e olio evo","11",0,1],
+["Cucina","Le bruschettone","Bruschetta con mortadella","pane di San Patrignano, mortadella, olio evo","11"],
+["Cucina","Le bruschettone","Bruschetta con carciofi","pane di San Patrignano, stracciatella, carciofi romani e ciccioli","13"],
+["Cucina","Le bruschettone","Bruschetta con culatta","pane di San Patrignano, stracciatella, menta, zucchine e culatta emiliana","14"],
+["Cucina","Mozzarella fior di latte o burrata?","Mozzarella con pomodorini","pomodorini e olio evo (con burrata 13 €)","12",0,1],
+["Cucina","Mozzarella fior di latte o burrata?","Mozzarella con prosciutto","pomodorini, olio evo e prosciutto (con burrata 15 €)","14"],
+["Cucina","Mozzarella fior di latte o burrata?","Mozzarella con acciughe","pomodorini e acciughe (con burrata 15 €)","14"],
+["Cucina","Le piade","Piada La Tradizionale","prosciutto crudo, squacquerone e rucola","9,9"],
+["Cucina","Le piade","Piada La Speciale","Bucciato di Romagna, rucola e verdure grigliate","9,9"],
+["Cucina","Le piade","Piada La Speciale +","Bucciato di Romagna, rucola, verdure grigliate e prosciutto di Praga","10,5"],
+["Cucina","I ricchi toast","Maxi Avocado Toast","scamorza, salmone, avocado, lime, senape, semi di sesamo nero","14,5"],
+["Cucina","I ricchi toast","Maxi Praga Toast","prosciutto di Praga, fontina artigianale, maionese alle erbe","12"],
+["Cucina","I ricchi toast","Maxi Tosco Toast","salame toscano, zucchine grigliate, caciocavallo, carciofini, maionese e crema di peperoncini","13"],
+["Cucina","I ricchi toast","Club Sandwich","pollo alla senape, salsa caesar, cuore di lattuga, pomodoro, cipolla tropea, bacon, scamorza","14"],
+["Cucina","I primi","Lasagna al ragù","","10"],
+["Cucina","I primi","Cannelloni ricotta e spinaci","con ratatouille di verdure e parmigiano","10",0,1],
+["Cucina","I primi","Pici cacio e pepe","","11",0,1],
+["Cucina","I primi","Ravioli spinaci e doppia ricotta","ai 3 pomodori","12,50",0,1],
+["Cucina","I piatti unici","Mix di cereali con legumi","con legumi e verdure","10",0,1],
+["Cucina","I piatti unici","Mix di cereali con crema di verdure","con crema di verdure di stagione","11",0,1],
+["Cucina","I piatti unici","Bowl Proteica","misticanza, mix di cereali e legumi, pollo, uovo sodo, tonno, verdure e pomodori","13"],
+["Cucina","I piatti unici","Bowl Salmone","misticanza, salmone, mix di cereali e legumi, uovo sodo, verdure, pomodorini","15"],
+["Cucina","I piatti unici","Tagliata di pollo","con verdure al salto","13"],
+["Cucina","I piatti unici","Chicke'n'Cheese","cotoletta di pollo con rucola, pomodori e feta","13"],
+["Cucina","Le insalate e le verdure","Piatto Vegetariano","insalatina di verdure, patate alla paprika, verdure al salto, semi oleosi, assaggio di cereale e vellutata","13",0,1],
+["Cucina","Le insalate e le verdure","Insalatona","insalata mista, pomodori, mozzarella, tonno e uovo","12"],
+["Cucina","Le insalate e le verdure","Insalata di pollo allo zenzero","misticanza, cavolo viola e semi oleosi","12"],
+["Cucina","Le insalate e le verdure","Insalata Special","misticanza, salmone affumicato, avocado, finocchi e ratatouille di verdure","16,5"],
+["Cucina","Le insalate e le verdure","Insalata Special Chicken","misticanza, petto di pollo alla senape, avocado, finocchi, ratatouille di verdure, semi oleosi","14"],
+["Cucina","Le insalate e le verdure","Insalata Greca","misticanza, feta, melanzane sott'olio, olive, pomodorini e cetrioli","14"],
+["Cucina","Le insalate e le verdure","Patate alla paprika","con maionese al pepe e lime grattugiato + 1 €","6",0,1],
+["Cucina","Le insalate e le verdure","Verdure al salto","con soia e semi oleosi","7",0,1],
+["Cucina","Senza glutine","Crescione senza glutine","pomodoro e mozzarella, oppure spinaci, grana e mozzarella","9,5",0,1],
+["Cucina","Senza glutine","Piada Tradizionale senza glutine","prosciutto crudo, squacquerone e rucola","9,9"],
+["Cucina","Senza glutine","Piada vuota","","3"],
+["Cucina","I dolci e la frutta","Fetta di torta del giorno","con panna o crema 5,5 €","4"],
+["Cucina","I dolci e la frutta","Tenerina al cioccolato","con panna o crema 5,5 €","4"],
+["Cucina","I dolci e la frutta","Muffin al cioccolato","","2,5"],
+["Cucina","I dolci e la frutta","Brownie al cioccolato","","3"],
+["Cucina","I dolci e la frutta","Brownie con crema","brownie al cioccolato con crema pasticcera e frutti rossi","5,5"],
+["Cucina","I dolci e la frutta","Macedonia di stagione","","5"],
+["Cucina","I dolci e la frutta","Tagliata di frutta","con yogurt greco e semi oleosi","9"],
+["Cucina","I dolci e la frutta","Tagliata di frutta con centrifuga","con aggiunta di centrifuga o spremuta special","15"],
+["Cucina","I dolci e la frutta","Caffè Goloso","crema pasticcera, zabaione e cantuccio","3,5"],
+["Sera","I C*ketti (dalle 17)","Peperoncini piccanti","ripieni di acciughe, 6 pezzi, con pane di San Patrignano","10"],
+["Sera","I C*ketti (dalle 17)","Pecorino romagnolo","con noci e confettura, servito con pane di San Patrignano","10"],
+["Sera","I C*ketti (dalle 17)","Carciofo romano","con pane di San Patrignano","7"],
+["Sera","I C*ketti (dalle 17)","Spianata","con mortadella, pistacchio e olio evo","6"],
+["Sera","I C*ketti (dalle 17)","Erbazzone","emiliano o vegetariano","3"],
+["Sera","I C*ketti (dalle 17)","Trancio di pizza","pomodoro e mozzarella","3,5"],
+["Sera","I C*ketti (dalle 17)","Coppa piacentina","servita con peperoncini ripieni, squacquerone e piada","13"],
+["Sera","I C*ketti (dalle 17)","Bortolacci","ravioli piastrati ripieni di squacquerone e rucola, 3 pezzi, serviti con culatta","12"],
+["Sera","I C*ketti (dalle 17)","Alette di pollo","speziate, 6 pezzi, servite con maionese al pepe","8"],
+["Sera","Per tre!","Per tre! 6 pezzi","crostini di pane nero ai semi tostati (3+3)","12"],
+["Sera","Per tre!","Per tre! 9 pezzi","crostini di pane nero ai semi tostati (3+3+3)","15,50"],
+["Sera","Per tre!","Per tre! 12 pezzi","crostini di pane nero ai semi tostati (3+3+3+3)","19,50"],
+["Sera","Per tre!","Le 4 varianti (3 pezzi ciascuna)","uovo sodo, salsa tonnata e sesamo nero · gorgonzola e fichi caramellati · burro e salmone · burro e acciughe",""],
+["Sera","Aperitivo","Apero Box","ideale per 2 persone, dalle 17 alle 21: pane e salame, erbazzone, trancio di pizza, pop-spice-corn, mini pacchetto di patatine e Fonzies","9,90",1],
+["Bar","Gli spritz","Spritz Aperol","","6,50"],
+["Bar","Gli spritz","Spritz","Campari, Cynar o Select","7,50"],
+["Bar","Gli spritz","Spritz Orange","Aperol o Campari e spremuta d'arance bio","8,00",1],
+["Bar","Gli spritz","Spritz Salentino","Aperol, ginger beer, cannella","8,00"],
+["Bar","Gli spritz","Spritz Uva","succo d'uva, prosecco, ginger beer (in stagione)","8,00"],
+["Bar","Gli spritz","BBB Spritz","aperitivo amaricante Di Baldo, prosecco, soda","9,00"],
+["Bar","I classici","Hugo","sciroppo ai fiori di sambuco, prosecco, succo di limone","7,00"],
+["Bar","I classici","Mimosa","spremuta d'arance, prosecco","7,00"],
+["Bar","I classici","Americano","","8,00"],
+["Bar","I classici","Negroni","","9,00"],
+["Bar","I classici","Negroni Sbagliato","","8,50"],
+["Bar","I classici","Moscow Mule","","8,00"],
+["Bar","I classici","Moscow Sbagliato","vodka, spremuta, ginger beer e zenzero","9,00"],
+["Bar","I classici","Gin Tonic / Gin Lemon","","8,00"],
+["Bar","I classici","Vodka Tonic / Vodka Lemon","","8,00"],
+["Bar","Gin tonic con tonica premium","Gin Tonic Malfy, Citadelle, Nordes o Baladin","Malfy al pompelmo, Citadelle, Nordes o Baladin","10,00"],
+["Bar","Gin tonic con tonica premium","Gin Tonic Gin Mare o Hendrick's","Gin Mare o Hendrick's","12,00"],
+["Bar","Gin tonic con tonica premium","Gin Tonic Dry Di Baldo","gin artigianale Dry Di Baldo","12,00",1],
+["Bar","Gin tonic con tonica premium","Gin Tonic Paracelso","gin artigianale Paracelso Di Baldo","15,00"],
+["Bar","Gin tonic con tonica premium","Gin Tonic Nostradamus","gin artigianale Nostradamus Di Baldo","15,00"],
 ["Bar","Specials","Vermouth Tonic","vermouth Di Baldo, tonica","15,00",1],
 ["Bar","Specials","Pompelmo Tonic","spremuta fresca di pompelmo, gin e tonica","10,00"],
 ["Bar","Specials","Caipiroska","maracuja o fragola","10,00"],
 ["Bar","Specials","Hemingway Special","rum bianco, maraschino, pompelmo, lime","12,00"],
+["Bar","Birre","Pop Baladin lattina 33 cl","American Pale Ale 6%: luppolo e agrumi, beverina","5,50"],
+["Bar","Birre","Alla Ceca Baladin lattina 33 cl","lager ceca 5,5%: malto d'orzo, amaro, luppolo","5,50"],
+["Bar","Birre","Super Bitter Baladin lattina 33 cl","Belgian Strong Amber Ale 8%: calore e corpo","6,00"],
+["Bar","Birre","Birre 33 cl","Moretti, Ichnusa, Ichnusa non filtrata","4,00"],
+["Bar","Birre","Birra 50 cl","Ichnusa non filtrata","6,00"],
 ["Bar","Birre","Birra Guglielmo 50 cl","bionda artigianale","7,50",1],
 ["Bar","Birre","Birra Amleto 50 cl","rossa artigianale","7,50"],
 ["Bar","Birre","Birra Cordelia 50 cl","IPA artigianale","7,50"],
-["Bar","Birre","Pop Baladin","American Pale Ale 6%, lattina 33 cl: luppolo, agrumi, beverina","5,50"],
-["Bar","Birre","Alla Ceca Baladin","lager ceca 5,5%, lattina 33 cl: malto d'orzo, amaro, luppolo","5,50"],
-["Bar","Birre","Super Bitter Baladin","Belgian Strong Amber Ale 8%, lattina 33 cl: calore, corpo","6,00"],
-["Bar","Birre","Nazionale Baladin","gluten free, blonde ale 6,5%, bottiglia 33 cl","7,00"],
-["Bar","Birre","Botanic Blonde Baladin","analcolica, bottiglia 33 cl","7,00"],
-["Bar","Birre","Botanic Radler Cedro","radler al cedro 2%, bottiglia 33 cl","6,50"]
+["Bar","Birre","Nazionale Baladin 33 cl","gluten free, Blonde Ale 6,5%","7,00"],
+["Bar","Birre","Botanic Blonde Baladin 33 cl","analcolica","7,00"],
+["Bar","Birre","Botanic Radler Cedro Baladin 33 cl","radler al cedro 2%","6,50"]
 ];
 let mMode="quiz",mCat="Tutto",mList=[],mi=0,mScore=0;
 const CATS=["Tutto","Cucina","Sera","Bar","★ Evidenziati"];
 const pool=()=>M.filter(x=>mCat==="Tutto"||(mCat==="★ Evidenziati"?x[5]:x[0]===mCat));
 function makeMenuQ(item){
-  const same=M.filter(x=>x!==item&&x[0]===item[0]);
-  if(item[3]&&Math.random()<.6){
-    const wrong=shuffle(same.filter(x=>x[3]&&x[3]!==item[3])).slice(0,3).map(x=>x[3]);
+  const same=M.filter(x=>x!==item&&x[0]===item[0]&&x[4]);
+  if(item[3]&&item[1]!=="Per tre!"&&Math.random()<.6){
+    const wrong=shuffle([...new Set(same.filter(x=>x[3]&&x[3]!==item[3]).map(x=>x[3]))]).slice(0,3);
     return{q:`Cosa c'è in: ${item[2]}?`,opts:shuffle([item[3],...wrong]),ans:item[3],why:`${item[2]}: ${item[3]}. Prezzo ${item[4]} €.`};
   }
   const p=new Set([item[4]]);shuffle(same).forEach(x=>{if(p.size<4)p.add(x[4])});
   return{q:`Quanto costa: ${item[2]}?`,opts:shuffle([...p].map(v=>v+" €")),ans:item[4]+" €",why:`${item[2]} costa ${item[4]} €${item[3]?". "+item[3]:""}.`};
 }
-function startMenu(){mList=shuffle(pool()).slice(0,12).map(makeMenuQ);mi=0;mScore=0;renderMenu()}
+function startMenu(){mList=shuffle(pool().filter(x=>x[4])).slice(0,12).map(makeMenuQ);mi=0;mScore=0;renderMenu()}
 function renderMenu(){
   const box=$("#menuBox");
   if(mMode==="list"){
     const rows=pool();let sec="";
-    box.innerHTML=`<div class="tbl"><table><tbody>${rows.map(r=>{const h=r[1]!==sec?(sec=r[1],`<tr><th colspan="2">${esc(r[1])}</th></tr>`):"";return h+`<tr><td><b>${r[5]?'<span class="star">★</span> ':""}${esc(r[2])}</b>${r[3]?`<br><span style="color:var(--muted)">${esc(r[3])}</span>`:""}</td><td class="p">${esc(r[4])} €</td></tr>`}).join("")}</tbody></table></div>`;return;
+    box.innerHTML=`<div class="tbl"><table><tbody>${rows.map(r=>{const h=r[1]!==sec?(sec=r[1],`<tr><th colspan="2">${esc(r[1])}</th></tr>`):"";return h+`<tr><td><b>${r[5]?'<span class="star">★</span> ':""}${esc(r[2])}</b>${r[6]?' <span class="veg">vegetariano</span>':""}${r[3]?`<br><span style="color:var(--muted)">${esc(r[3])}</span>`:""}</td><td class="p">${r[4]?esc(r[4])+" €":""}</td></tr>`}).join("")}</tbody></table></div>`;return;
   }
   if(mi>=mList.length){box.innerHTML=`<div class="card end"><div class="big">${mScore}/${mList.length}</div><p>${mScore>=mList.length*.8?"Il menu lo sai.":"Passa a Consulta, ripassa e riprova."}</p><button class="btn" id="mAgain">Ricomincia</button></div>`;$("#mAgain").onclick=startMenu;return}
   const q=mList[mi];
@@ -412,13 +454,13 @@ const P=[
 ["Piada La Tradizionale","crudo, squacquerone, rucola","Verdicchio Moro della Genga (6 €)","Thara Luretta (24 €)","Birra Alla Ceca","Bianco fresco e sapido con salumi e formaggi freschi. Il Verdicchio in carta è indicato anche con i salumi."],
 ["Bruschetta mortadella / Spianata","salumi emiliani","Trento DOC Ascendum (7 €)","Thara Luretta (24 €)","Birra Guglielmo ★","Le bollicine sgrassano la mortadella."],
 ["Coppa piacentina","salume, squacquerone, peperoncini","Verdicchio (6 €)","Thara Luretta (24 €)","Birra Amleto (rossa)","Quello che nasce insieme va bene insieme: il Thara viene dai Colli Piacentini, come la coppa."],
-["Lasagna al ragù","pasta con sugo di carne","Valpolicella Rio Albo o Sangiovese Atto II (6 €)","Barbera Pelisa (26 €)","Birra Amleto (rossa)","Peso con peso: sugo di carne con un rosso fresco e non troppo pesante."],
+["Lasagna al ragù","pasta con sugo di carne","Sangiovese Atto II o Valpolicella Rio Albo (6 €)","Barbera Pelisa (26 €)","Birra Amleto (rossa)","Modulo 8: pasta con sugo di carne = rosso giovane e fresco (Sangiovese, Barbera). L'Atto II è proprio un Sangiovese fatto solo in acciaio."],
 ["Pici cacio e pepe","pasta con formaggio","Soave San Michele (6 €)","Trento DOC Ascendum (33 €)","Birra Guglielmo ★","La freschezza alleggerisce il formaggio."],
 ["Insalata Special / Bowl Salmone","salmone, avocado, verdure","Ribolla Gialla Il Tasso (6 €)","Ribolla Gialla (24 €)","Gin Tonic Dry Di Baldo ★","La carta consiglia la Ribolla con il pesce affumicato: abbinamento perfetto."],
 ["Insalata Greca","feta, olive, melanzane, pomodorini","Soave San Michele (6 €)","Côtes de Provence Rosé (33 €)","Hugo","Il rosato di Provenza è pensato per la cucina mediterranea."],
 ["Tagliata di pollo / Chicke'n'Cheese","carne bianca","Valpolicella Rio Albo (6 €)","Valpolicella (24 €)","Birra Guglielmo ★","Rosso morbido e poco tannico: la carta lo abbina al pollo alla griglia."],
 ["Maxi Tosco Toast / Peperoncini piccanti","piccante","Moscato Giallo Pfefferer (6 €)","Moscato Giallo (26 €)","Birra Pop (agrumata)","Con il piccante: bianco aromatico. Evita rossi tannici e molto alcolici."],
-["Pecorino romagnolo","formaggio con noci e confettura","Sangiovese di Romagna Balitore (6 €)","Barbera Pelisa (26 €)","Super Bitter Baladin","Formaggio saporito con il rosso della stessa terra, strutturato e speziato."],
+["Pecorino romagnolo","formaggio con noci e confettura","Sangiovese di Romagna Balitore (6 €)","Barbera Pelisa (26 €)","Super Bitter Baladin","Formaggio saporito con un rosso della stessa terra. La carta indica il Balitore con i formaggi stagionati."],
 ["Piatto vegetariano / Mix di cereali","verdure, cereali, legumi","Soave San Michele (6 €)","Custoza San Michelin (25 €)","Botanic Radler Cedro","Piatti leggeri, vini leggeri. La carta indica il Soave con i piatti vegetariani."],
 ["Tenerina al cioccolato / dolci","dolce","In carta non c'è un vino dolce","—","Caffè Goloso","Il vino deve essere più dolce del cibo. Attenzione: il Moscato Giallo in carta è secco, non va con il dolce."]
 ];
@@ -427,20 +469,20 @@ function renderPairs(){$("#pairs").innerHTML=P.map(p=>`<div class="pair"><div cl
 /* ---------- CARTA VINI ---------- */
 // [tipo, nome, produttore, calice, bottiglia, uva, zona, stile/frase, abbina, temperatura]
 const W=[
-["Bollicine","Trento DOC Brut Metodo Classico","Ascendum","7","33","Prevalentemente Chardonnay","Trentino","Cremoso e vivace, profuma di mela verde, agrumi e pane fresco.","Aperitivo, Apero Box",""],
+["Bollicine","Trento DOC Brut Metodo Classico","Ascendum","7","33","Prevalentemente Chardonnay","Trentino","Perlage fine. Mela verde, agrumi, fiori e pane fresco. Cremoso, vivace e minerale.","",""],
 ["Bollicine","Metodo Classico \"Natusia\"","Cascina Pastori Colombo","7","30","60% Pinot Nero, 40% Chardonnay","Alta Langa astigiana (Piemonte)","Brut, 24 mesi sui lieviti: crosta di pane, agrumi, fiori bianchi. Fresco ed elegante.","Aperitivo, antipasti, pesce, fritture","6-8 °C"],
-["Bollicine","Franciacorta","Ca' del Faro","7","35","","Franciacorta (Lombardia)","Metodo Classico DOCG. La carta non ha la descrizione: chiedi a Lisa e Fabrizio.","",""],
-["Bollicine","Champagne Blanc de Blancs Brut","Diebolt-Vallois","","70","Solo Chardonnay","Cramant, Côte des Blancs (Champagne)","Limone, pera e brioche, molto minerale. Ricco, fresco, finale lungo. La bottiglia per festeggiare.","Occasioni speciali",""],
+["Bollicine","Franciacorta","Ca' del Faro","7","35","","Franciacorta (Lombardia)","Metodo Classico DOCG. La carta non ha la descrizione e sul web non ho trovato questo produttore: chiedi a Lisa e Fabrizio di farti vedere la bottiglia.","",""],
+["Bollicine","Champagne Blanc de Blancs Brut","Diebolt-Vallois","","70","Solo Chardonnay","Cramant, Côte des Blancs (Champagne)","Limone, pera e brioche, con una mineralità gessosa. Ricco, fresco, finale lungo.","",""],
 ["Bianchi","Verdicchio dei Castelli di Jesi Classico Superiore \"Moro della Genga\"","Bruno Cavallaro","6","24","Verdicchio in purezza","Rosora, Ancona (Marche)","Fatto in cemento. Fresco e sapido, con il tipico finale di mandorla.","Crudi, fritture, crostacei, carni bianche, salumi","10-12 °C"],
 ["Bianchi","Soave Classico San Michele","Ca' Rugate","6","25","Garganega in purezza","Monteforte d'Alpone, suoli vulcanici (Veneto)","Fiori di campo, camomilla e sambuco. Fresco e minerale, finale di mandorla.","Pesce delicato, piatti vegetariani, aperitivo",""],
 ["Bianchi","Ribolla Gialla IGP","Il Tasso","6","24","Ribolla Gialla, autoctono","Friuli Venezia Giulia","Mela verde, agrumi e fiori bianchi. Fresco e sapido.","Crostacei, antipasti di mare, pesce affumicato",""],
 ["Bianchi","Moscato Giallo Pfefferer","Colterenzio","6","26","Moscato Giallo","Alto Adige","Aromatico: pesca, albicocca, fiori e spezie. Attenzione: è SECCO, non dolce.","Aperitivo, piatti di mare leggeri","Fresco"],
 ["Bianchi","Custoza San Michelin","Cantina Gorgo","","25","Garganega, Cortese, Trebbiano, Friulano (cuvée)","Colline del Garda (Veneto), biologico","Pera e pesca bianca, erbe aromatiche. Fresco, leggero, sapido. Tre Bicchieri 2021.","",""],
 ["Bianchi","Bianco \"Thara\" Chardonnay-Malvasia","Luretta","","24","Chardonnay e Malvasia di Candia aromatica","Colli Piacentini (Emilia)","Senza legno: fiori bianchi, pesca, note erbacee. Equilibrato e sapido.","Pesce leggero, verdure, antipasti, salumi","8-10 °C"],
-["Bianchi","Rubicone Bianco \"Aulente\"","San Patrignano","","20","","Romagna","Lo fa San Patrignano, come il pane delle bruschette. La carta non ha la descrizione: chiedi.","",""],
+["Bianchi","Rubicone Bianco IGT \"Aulente\"","San Patrignano","","20","Chardonnay e Sauvignon Blanc","Colline di Coriano, Rimini (Romagna)","Bianco della comunità di San Patrignano, la stessa del pane delle bruschette. Affina in acciaio sui lieviti. Dati dalla scheda del produttore: la carta FM non ha la descrizione.","",""],
 ["Rosati","Côtes de Provence Rosé","Domaine La Rouillère","","33","Grenache, Cinsault, Syrah, Rolle, Mourvèdre","Gassin, vicino a Saint-Tropez (Provenza)","Rosa salmone tenue: fragola e frutti rossi, fresco e agrumato, un tocco di pepe bianco.","Aperitivo, crudi, pesce, cucina mediterranea","8-10 °C"],
 ["Rossi","Sangiovese di Romagna Superiore DOC \"Balitore\"","Balia di Zola","6","","Sangiovese in purezza","Modigliana (Romagna)","Il rosso della nostra terra: ciliegia, prugna, spezie dolci. Strutturato, 12 mesi in legno.","Carni rosse, arrosti, formaggi stagionati","16-18 °C"],
-["Rossi","Sangiovese \"Il Teatro Atto II\"","","6","25","Sangiovese","","La carta non ha la descrizione: chiedi a Lisa e Fabrizio.","",""],
+["Rossi","Romagna DOC Sangiovese \"Atto II\"","Il Teatro","6","25","Sangiovese in purezza","Modigliana (Romagna), piccola cantina in collina","Solo acciaio, niente legno: ciliegia rossa, fresco, con una nota balsamica. Dati da fonti web: la carta FM non ha la descrizione.","",""],
 ["Rossi","Valpolicella DOC \"Rio Albo\"","Ca' Rugate","6","24","Corvina, Corvinone, Rondinella","Verona (Veneto)","Fatto in acciaio. Mora e ciliegia, morbido e succoso, poco tannico.","Pollo e maiale alla griglia, formaggi saporiti","14-16 °C"],
 ["Rossi","Rosso Conero DOC","Piantate Lunghe","6","24","Montepulciano in purezza","Monte Conero, Ancona (Marche)","Ribes, ciliegia e una nota balsamica di eucalipto. Fresco e morbido.","",""],
 ["Rossi","Barbera d'Alba DOC \"Pelisa\"","Monchiero Carbone","6","26","Barbera in purezza","Roero (Piemonte)","Affinata in legno: frutti rossi, spezie e vaniglia. Piena e fresca.","Carni rosse, piatti saporiti, formaggi stagionati","16-18 °C"],
