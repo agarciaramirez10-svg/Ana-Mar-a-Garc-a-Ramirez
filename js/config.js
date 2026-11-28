@@ -8,6 +8,7 @@
 // La anon key è pensata per stare nel codice dell'app: i dati sono protetti
 // dalle regole di sicurezza definite in supabase/schema.sql.
 export const CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  supabaseUrl: 'https://lrnuphvyoqfyeloyftpw.supabase.co',
+  // chiave "publishable": è fatta per stare nell'app, i dati li proteggono le regole RLS
+  supabaseAnonKey: 'sb_publishable_xI7sPf_1gffgbVVZ7C9enw_QE9YvRJZ',
 };

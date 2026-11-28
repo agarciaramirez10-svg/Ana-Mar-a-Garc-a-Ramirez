@@ -5,7 +5,7 @@
 import { CONFIG } from './config.js';
 import { prefs, savePrefs } from './store.js';
 
-const SUPABASE_ESM = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+const SUPABASE_ESM = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm';
 
 const ERRORS = [
   [/invalid login credentials/i, 'Email o password non corretti.'],
