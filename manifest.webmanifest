@@ -1,9 +1,9 @@
 {
   "name": "Insieme",
   "short_name": "Insieme",
-  "description": "Spesa, promemoria, casa e conti: tutto condiviso, per noi due.",
+  "description": "Bacheca, spesa, cene, casa e conti: tutto condiviso, per noi due.",
   "lang": "it",
-  "start_url": "./#spesa",
+  "start_url": "./#oggi",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f6f4ef",

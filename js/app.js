@@ -1,15 +1,24 @@
 import { Collection, prefs, savePrefs } from './store.js';
 import { sync } from './sync.js';
 import { mountSpesa } from './spesa.js';
+import { mountMenu } from './menu.js';
+import { mountOggi } from './oggi.js';
 import { openSettings, STATUS_LABEL } from './settings.js';
 
 const collections = {
   shopping: new Collection('shopping', 'shopping_items', [
     'id', 'household_id', 'name', 'quantity', 'category', 'note', 'done', 'deleted', 'added_by', 'created_at', 'updated_at',
   ]),
+  notes: new Collection('notes', 'board_notes', [
+    'id', 'household_id', 'text', 'for_date', 'pinned', 'done', 'seen_by', 'author', 'deleted', 'created_at', 'updated_at',
+  ]),
+  meals: new Collection('meals', 'dinner_menu', [
+    'id', 'household_id', 'date', 'title', 'ingredients', 'deleted', 'created_at', 'updated_at',
+  ]),
 };
 
 const ICONS = {
+  oggi: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   spesa: '<path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6.2"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
   promemoria: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
   casa: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
@@ -17,9 +26,9 @@ const ICONS = {
 };
 
 const TABS = [
-  { id: 'spesa', label: 'Spesa', mount: (el) => mountSpesa(el, collections.shopping, { setSubtitle }) },
-  { id: 'promemoria', label: 'Promemoria', soon: 'Promemoria con data e ora, a chi tocca (tu, lei o entrambi), ripetizioni come “bolletta ogni mese” e notifiche sul telefono.' },
-  { id: 'casa', label: 'Casa', soon: 'Le info della casa sempre a portata di mano: password del Wi-Fi, numeri utili, scadenze di assicurazioni e revisioni, codici e documenti.' },
+  { id: 'oggi', label: 'Oggi', mount: (el) => mountOggi(el, collections, { setSubtitle }) },
+  { id: 'spesa', label: 'Spesa', mount: mountSpesaTab },
+  { id: 'casa', label: 'Casa', soon: 'Le riparazioni di casa divise per stanza: per ognuna le cose da fare e le cose da comprare, che si possono mandare direttamente nella lista della spesa.' },
   { id: 'soldi', label: 'Soldi', soon: 'Entrate e uscite per categoria, chi ha pagato, il totale del mese, un budget per categoria e i grafici per capire dove vanno i soldi.' },
 ];
 
@@ -27,6 +36,20 @@ const view = document.getElementById('view');
 const title = document.getElementById('page-title');
 const subtitle = document.getElementById('page-subtitle');
 let unmount = null;
+
+function mountSpesaTab(el, sub) {
+  const cene = sub === 'cene';
+  el.innerHTML = `
+    <nav class="seg tabs-seg" aria-label="Spesa">
+      <a href="#spesa" class="${cene ? '' : 'on'}" ${cene ? '' : 'aria-current="page"'}>Lista</a>
+      <a href="#spesa/cene" class="${cene ? 'on' : ''}" ${cene ? 'aria-current="page"' : ''}>Cene della settimana</a>
+    </nav>
+    <div id="sub"></div>`;
+  const box = el.querySelector('#sub');
+  return cene
+    ? mountMenu(box, { meals: collections.meals, items: collections.shopping }, { setSubtitle })
+    : mountSpesa(box, collections.shopping, { setSubtitle });
+}
 
 function setSubtitle(text) {
   subtitle.textContent = text;
@@ -41,7 +64,7 @@ function renderTabbar(active) {
 }
 
 function route() {
-  const id = location.hash.slice(1);
+  const [id, sub] = location.hash.slice(1).split('/');
   const tab = TABS.find((t) => t.id === id) || TABS[0];
   unmount?.();
   unmount = null;
@@ -50,7 +73,7 @@ function route() {
   renderTabbar(tab.id);
   view.dataset.tab = tab.id;
   if (tab.mount) {
-    unmount = tab.mount(view);
+    unmount = tab.mount(view, sub);
   } else {
     setSubtitle('In arrivo');
     view.innerHTML = `

@@ -1,6 +1,6 @@
 # Insieme
 
-L'app di casa per noi due: **spesa**, **promemoria**, **info della casa** e **soldi**, condivisi tra i nostri iPhone.
+L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e **soldi**, condivisi tra i nostri iPhone.
 
 È una web app installabile: si apre da Safari e con *Condividi → Aggiungi alla schermata Home* diventa un'icona come le altre app, a schermo intero e utilizzabile anche senza connessione.
 
@@ -8,10 +8,11 @@ L'app di casa per noi due: **spesa**, **promemoria**, **info della casa** e **so
 
 | Sezione | Stato |
 |---|---|
-| 🛒 Spesa | ✅ Pronta: lista per reparto, quantità ("2 latte"), note, prodotti abituali, suggerimenti, "nel carrello", invio della lista |
-| ⏰ Promemoria | In arrivo |
-| 🏠 Casa | In arrivo |
-| 💶 Soldi | In arrivo |
+| ☀️ Oggi | ✅ Bacheca di casa: messaggi per oggi, per un altro giorno o fissati, con "visto"; cena di stasera; scorciatoia per Google Calendar |
+| 🛒 Spesa | ✅ Lista per reparto, quantità ("2 latte"), note, prodotti abituali, suggerimenti, "nel carrello", invio della lista |
+| 🍽️ Cene | ✅ Menu della settimana (nella scheda Spesa), con ingredienti che vanno nella lista in un tocco |
+| 🏠 Casa | In arrivo: riparazioni per stanza, con cose da fare e da comprare |
+| 💶 Soldi | In arrivo: entrate, uscite, bilancio, esportazione Excel e copie di sicurezza |
 
 ## Come funziona la condivisione
 
@@ -50,7 +51,10 @@ python3 -m http.server 8000
 index.html            pagina principale
 css/app.css           grafica (tema chiaro e scuro)
 js/app.js             schede e avvio
+js/oggi.js            sezione Oggi (bacheca e cena di stasera)
 js/spesa.js           sezione Spesa
+js/menu.js            cene della settimana
+js/dates.js           date in italiano
 js/categories.js      reparti e riconoscimento automatico ("latte" → Latticini)
 js/store.js           salvataggio sul telefono
 js/sync.js            sincronizzazione con Supabase

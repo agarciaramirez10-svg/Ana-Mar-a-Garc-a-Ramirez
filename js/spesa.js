@@ -20,6 +20,35 @@ export function parseEntry(text) {
 
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/**
+ * Mette un prodotto nella lista evitando i doppioni.
+ * Ritorna { row, status } con status 'added' | 'exists' | 'updated' | 'restored'.
+ */
+export function addToShopping(items, text, category) {
+  const { name, quantity } = parseEntry(text);
+  if (!name) return null;
+  const key = normalize(name);
+  const all = items.all();
+  const open = all.find((i) => !i.done && normalize(i.name) === key);
+  if (open) {
+    if (quantity && quantity !== open.quantity) return { row: items.upsert({ id: open.id, quantity }), status: 'updated' };
+    return { row: open, status: 'exists' };
+  }
+  const inCart = all.find((i) => i.done && normalize(i.name) === key);
+  if (inCart) {
+    return { row: items.upsert({ id: inCart.id, done: false, quantity: quantity || inCart.quantity }), status: 'restored' };
+  }
+  const row = items.upsert({
+    name: capitalize(name),
+    quantity: quantity || null,
+    category: category || guessCategory(name),
+    note: null,
+    done: false,
+    added_by: prefs.displayName || null,
+  });
+  return { row, status: 'added' };
+}
+
 /** Storico: quante volte ogni prodotto è stato messo in lista (anche quelli già comprati). */
 function history(items) {
   const map = new Map();
@@ -57,36 +86,11 @@ export function mountSpesa(root, items, { setSubtitle }) {
   const activeKeys = () => new Set(items.all().filter((i) => !i.done).map((i) => normalize(i.name)));
 
   function add(text, category) {
-    const { name, quantity } = parseEntry(text);
-    if (!name) return;
-    const key = normalize(name);
-    const all = items.all();
-    const open = all.find((i) => !i.done && normalize(i.name) === key);
-    if (open) {
-      if (quantity && quantity !== open.quantity) {
-        items.upsert({ id: open.id, quantity });
-        toast(`${open.name}: quantità aggiornata`);
-      } else {
-        toast(`${open.name} è già in lista`);
-      }
-      flash(open.id);
-      return;
-    }
-    const inCart = all.find((i) => i.done && normalize(i.name) === key);
-    if (inCart) {
-      items.upsert({ id: inCart.id, done: false, quantity: quantity || inCart.quantity });
-      flash(inCart.id);
-      return;
-    }
-    const row = items.upsert({
-      name: capitalize(name),
-      quantity: quantity || null,
-      category: category || guessCategory(name),
-      note: null,
-      done: false,
-      added_by: prefs.displayName || null,
-    });
-    flash(row.id);
+    const r = addToShopping(items, text, category);
+    if (!r) return;
+    if (r.status === 'exists') toast(`${r.row.name} è già in lista`);
+    if (r.status === 'updated') toast(`${r.row.name}: quantità aggiornata`);
+    flash(r.row.id);
   }
 
   function flash(id) {

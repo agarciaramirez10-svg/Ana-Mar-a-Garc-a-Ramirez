@@ -133,14 +133,71 @@ create policy "spesa della propria casa" on public.shopping_items
   using (public.is_member(household_id))
   with check (public.is_member(household_id));
 
+-- ---------------------------------------------------------------- bacheca
+
+create table if not exists public.board_notes (
+  id           uuid primary key,
+  household_id uuid not null references public.households(id) on delete cascade,
+  text         text not null,
+  for_date     date not null,
+  pinned       boolean not null default false,
+  done         boolean not null default false,
+  seen_by      text,
+  author       text,
+  deleted      boolean not null default false,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create index if not exists board_notes_household_idx on public.board_notes(household_id);
+
+alter table public.board_notes enable row level security;
+
+drop policy if exists "bacheca della propria casa" on public.board_notes;
+create policy "bacheca della propria casa" on public.board_notes
+  for all to authenticated
+  using (public.is_member(household_id))
+  with check (public.is_member(household_id));
+
+-- ---------------------------------------------------------------- cene
+
+create table if not exists public.dinner_menu (
+  id           uuid primary key,
+  household_id uuid not null references public.households(id) on delete cascade,
+  date         date not null,
+  title        text,
+  ingredients  jsonb not null default '[]'::jsonb,
+  deleted      boolean not null default false,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create index if not exists dinner_menu_household_idx on public.dinner_menu(household_id);
+
+alter table public.dinner_menu enable row level security;
+
+drop policy if exists "cene della propria casa" on public.dinner_menu;
+create policy "cene della propria casa" on public.dinner_menu
+  for all to authenticated
+  using (public.is_member(household_id))
+  with check (public.is_member(household_id));
+
+-- ---------------------------------------------------------------- tempo reale
+
 -- Aggiornamenti in tempo reale tra i telefoni.
 do $$
+declare
+  t text;
 begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
-     and not exists (
-       select 1 from pg_publication_tables
-       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'shopping_items'
-     ) then
-    alter publication supabase_realtime add table public.shopping_items;
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    return;
   end if;
+  foreach t in array array['shopping_items', 'board_notes', 'dinner_menu'] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
 end $$;
