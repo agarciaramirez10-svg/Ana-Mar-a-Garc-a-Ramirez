@@ -12,7 +12,7 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 | 🛒 Spesa | ✅ Lista per reparto, quantità ("2 latte"), note, prodotti abituali, suggerimenti, "nel carrello", invio della lista |
 | 🍽️ Cene | ✅ Menu della settimana (nella scheda Spesa), con ingredienti che vanno nella lista in un tocco |
 | 🏠 Casa | ✅ Riparazioni per stanza, con cose da fare e cose da comprare (che vanno nella spesa in un tocco); stanze modificabili |
-| 💶 Soldi | In arrivo: entrate, uscite, bilancio, esportazione Excel e copie di sicurezza |
+| 💶 Soldi | ✅ Movimenti (chi ha pagato cosa), chi deve quanto a chi, rate e scadenze con rate pagate/rimanenti, riepilogo per categoria e per anno, budget con avvisi, esportazione Excel, copia di sicurezza e ripristino |
 
 ## Come funziona la condivisione
 
@@ -28,6 +28,18 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 4. In **Project Settings → API** copia **Project URL** e la chiave **anon public**, e incollale in [`js/config.js`](js/config.js).
 5. Pubblica la nuova versione (vedi sotto). Nell'app tocca l'icona 👤 in alto a destra, crea l'account e poi **Crea la casa**. Comparirà un codice di 6 caratteri.
 6. Sull'altro iPhone: apri l'app, crea l'account, scegli **Hai un codice?** e inserisci il codice.
+
+## Soldi: come si calcola "chi deve a chi"
+
+Ogni spesa ha due informazioni: **chi l'ha pagata** e **di chi è**.
+
+- **Di casa (a metà)**: vale per metà a testa. Se la paga Ana, Yaney le deve metà, e viceversa.
+- **Solo Ana / Solo Yaney**: è tutta a carico di quella persona. Se la paga lei stessa è una spesa personale e non crea debiti.
+- **Rimborso**: quando una restituisce soldi all'altra, il saldo torna in pari.
+
+Così, anche se una paga il nido, il mutuo e le cose di Alis e l'altra la spesa e le bollette, l'app mostra se alla fine i conti tornano.
+
+I nomi delle due persone sono in `js/money.js` (`PEOPLE`) e devono essere uguali a "Il tuo nome" nelle impostazioni dell'app.
 
 ## Metterla online
 
@@ -55,6 +67,9 @@ js/oggi.js            sezione Oggi (bacheca e cena di stasera)
 js/spesa.js           sezione Spesa
 js/menu.js            cene della settimana
 js/casa.js            stanze e riparazioni
+js/soldi.js           sezione Soldi (movimenti, da pagare, riepilogo)
+js/money.js           categorie, importi, saldo tra le persone, scadenze
+js/backup.js          esportazione Excel e copia di sicurezza
 js/dates.js           date in italiano
 js/categories.js      reparti e riconoscimento automatico ("latte" → Latticini)
 js/store.js           salvataggio sul telefono

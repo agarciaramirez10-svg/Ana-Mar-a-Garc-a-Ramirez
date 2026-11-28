@@ -4,6 +4,8 @@
 import { addDays, longDate, relDay, todayISO, when } from './dates.js';
 import { prefs } from './store.js';
 import { esc, openSheet, toast } from './ui.js';
+import { dueSoon } from './soldi.js';
+import { catOf, money } from './money.js';
 
 const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/r/day';
 
@@ -39,9 +41,10 @@ function wireWhen(form) {
   });
 }
 
-export function mountOggi(root, { notes, meals }, { setSubtitle }) {
+export function mountOggi(root, { notes, meals, bills }, { setSubtitle }) {
   root.innerHTML = `
     <section id="dinner"></section>
+    <section id="due"></section>
     <form class="composer card" id="composer">
       <textarea name="text" rows="2" placeholder="Lascia un messaggio… (es. ti ho lasciato il pranzo in frigo)" aria-label="Messaggio"></textarea>
       <div class="composer-row">${whenFields('today')}</div>
@@ -57,6 +60,20 @@ export function mountOggi(root, { notes, meals }, { setSubtitle }) {
   const textarea = composer.querySelector('textarea');
   const board = root.querySelector('#board');
   const dinner = root.querySelector('#dinner');
+  const due = root.querySelector('#due');
+
+  function renderDue() {
+    const list = dueSoon(bills);
+    const t = todayISO();
+    due.innerHTML = list.length
+      ? `<a class="card due-card" href="#soldi/scadenze">
+          <span class="dinner-label">💶 Da pagare</span>
+          ${list
+            .map((b) => `<span class="due-line${b.next_due < t ? ' late' : ''}"><span>${catOf(b.category).emoji} ${esc(b.title)} · ${esc(b.paid_by)}</span><span>${money(b.amount_cents)} · ${b.next_due < t ? 'scaduta' : esc(relDay(b.next_due).toLowerCase())}</span></span>`)
+            .join('')}
+        </a>`
+      : '';
+  }
   wireWhen(composer);
 
   // il campo cresce mentre si scrive
@@ -201,15 +218,18 @@ export function mountOggi(root, { notes, meals }, { setSubtitle }) {
   }
 
   // a mezzanotte "oggi" cambia: aggiorniamo quando l'app torna in primo piano
-  const onVisible = () => document.visibilityState === 'visible' && (render(), renderDinner());
+  const onVisible = () => document.visibilityState === 'visible' && (render(), renderDinner(), renderDue());
   document.addEventListener('visibilitychange', onVisible);
   notes.addEventListener('change', render);
   meals.addEventListener('change', renderDinner);
+  bills.addEventListener('change', renderDue);
   render();
   renderDinner();
+  renderDue();
   return () => {
     document.removeEventListener('visibilitychange', onVisible);
     notes.removeEventListener('change', render);
     meals.removeEventListener('change', renderDinner);
+    bills.removeEventListener('change', renderDue);
   };
 }

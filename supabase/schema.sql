@@ -229,6 +229,83 @@ create policy "riparazioni della propria casa" on public.repairs
   using (public.is_member(household_id))
   with check (public.is_member(household_id));
 
+-- ---------------------------------------------------------------- soldi
+
+create table if not exists public.money_movements (
+  id           uuid primary key,
+  household_id uuid not null references public.households(id) on delete cascade,
+  kind         text not null check (kind in ('expense', 'income', 'transfer')),
+  amount_cents bigint not null check (amount_cents >= 0),
+  category     text,
+  description  text,
+  date         date not null,
+  paid_by      text,
+  split        text,
+  to_person    text,
+  bill_id      uuid,
+  created_by   text,
+  deleted      boolean not null default false,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create index if not exists money_movements_household_idx on public.money_movements(household_id, date);
+
+create table if not exists public.bills (
+  id                 uuid primary key,
+  household_id       uuid not null references public.households(id) on delete cascade,
+  title              text not null,
+  category           text,
+  amount_cents       bigint not null default 0,
+  paid_by            text,
+  split              text,
+  frequency          text not null default 'monthly',
+  next_due           date not null,
+  installments_total integer,
+  installments_paid  integer not null default 0,
+  active             boolean not null default true,
+  note               text,
+  deleted            boolean not null default false,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+
+create index if not exists bills_household_idx on public.bills(household_id);
+
+create table if not exists public.budgets (
+  id           uuid primary key,
+  household_id uuid not null references public.households(id) on delete cascade,
+  category     text not null,
+  amount_cents bigint not null default 0,
+  deleted      boolean not null default false,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create index if not exists budgets_household_idx on public.budgets(household_id);
+
+alter table public.money_movements enable row level security;
+alter table public.bills enable row level security;
+alter table public.budgets enable row level security;
+
+drop policy if exists "movimenti della propria casa" on public.money_movements;
+create policy "movimenti della propria casa" on public.money_movements
+  for all to authenticated
+  using (public.is_member(household_id))
+  with check (public.is_member(household_id));
+
+drop policy if exists "scadenze della propria casa" on public.bills;
+create policy "scadenze della propria casa" on public.bills
+  for all to authenticated
+  using (public.is_member(household_id))
+  with check (public.is_member(household_id));
+
+drop policy if exists "budget della propria casa" on public.budgets;
+create policy "budget della propria casa" on public.budgets
+  for all to authenticated
+  using (public.is_member(household_id))
+  with check (public.is_member(household_id));
+
 -- ---------------------------------------------------------------- tempo reale
 
 -- Aggiornamenti in tempo reale tra i telefoni.
@@ -239,7 +316,7 @@ begin
   if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     return;
   end if;
-  foreach t in array array['shopping_items', 'board_notes', 'dinner_menu', 'rooms', 'repairs'] loop
+  foreach t in array array['shopping_items', 'board_notes', 'dinner_menu', 'rooms', 'repairs', 'money_movements', 'bills', 'budgets'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

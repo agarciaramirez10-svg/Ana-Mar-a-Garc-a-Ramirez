@@ -4,6 +4,7 @@ import { mountSpesa } from './spesa.js';
 import { mountMenu } from './menu.js';
 import { mountOggi } from './oggi.js';
 import { mountCasa } from './casa.js';
+import { mountSoldi } from './soldi.js';
 import { openSettings, STATUS_LABEL } from './settings.js';
 
 const collections = {
@@ -22,6 +23,15 @@ const collections = {
   repairs: new Collection('repairs', 'repairs', [
     'id', 'household_id', 'room_id', 'title', 'note', 'todos', 'to_buy', 'done', 'created_by', 'deleted', 'created_at', 'updated_at',
   ]),
+  movements: new Collection('movements', 'money_movements', [
+    'id', 'household_id', 'kind', 'amount_cents', 'category', 'description', 'date', 'paid_by', 'split', 'to_person', 'bill_id', 'created_by', 'deleted', 'created_at', 'updated_at',
+  ]),
+  bills: new Collection('bills', 'bills', [
+    'id', 'household_id', 'title', 'category', 'amount_cents', 'paid_by', 'split', 'frequency', 'next_due', 'installments_total', 'installments_paid', 'active', 'note', 'deleted', 'created_at', 'updated_at',
+  ]),
+  budgets: new Collection('budgets', 'budgets', [
+    'id', 'household_id', 'category', 'amount_cents', 'deleted', 'created_at', 'updated_at',
+  ]),
 };
 
 const ICONS = {
@@ -36,7 +46,7 @@ const TABS = [
   { id: 'oggi', label: 'Oggi', mount: (el) => mountOggi(el, collections, { setSubtitle }) },
   { id: 'spesa', label: 'Spesa', mount: mountSpesaTab },
   { id: 'casa', label: 'Casa', mount: (el, sub) => mountCasa(el, { rooms: collections.rooms, repairs: collections.repairs, shopping: collections.shopping }, { setSubtitle, setTitle }, sub) },
-  { id: 'soldi', label: 'Soldi', soon: 'Entrate e uscite per categoria, chi ha pagato, il totale del mese, un budget per categoria e i grafici per capire dove vanno i soldi.' },
+  { id: 'soldi', label: 'Soldi', mount: (el, sub) => mountSoldi(el, { movements: collections.movements, bills: collections.bills, budgets: collections.budgets, everything: collections }, { setSubtitle }, sub) },
 ];
 
 const view = document.getElementById('view');

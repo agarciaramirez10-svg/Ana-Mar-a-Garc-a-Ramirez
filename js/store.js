@@ -166,6 +166,27 @@ export class Collection extends EventTarget {
     }
   }
 
+  /** Ripristino da copia di sicurezza: tiene la versione più recente di ogni riga. */
+  importRows(list) {
+    const hh = prefs.householdId || LOCAL_HOUSEHOLD;
+    let n = 0;
+    for (const r of list) {
+      if (!r?.id) continue;
+      const local = this.rows.get(r.id);
+      if (local && ts(local.updated_at) >= ts(r.updated_at)) continue;
+      const row = { ...r, household_id: hh };
+      this.rows.set(row.id, row);
+      this.pending.set(row.id, row);
+      n += 1;
+    }
+    if (n) {
+      this.persist();
+      this.emit();
+      this.syncer?.schedule(this);
+    }
+    return n;
+  }
+
   /** Le righe create prima di collegarsi al cloud passano alla famiglia. */
   adoptHousehold(householdId) {
     let changed = false;
