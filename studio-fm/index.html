@@ -71,6 +71,13 @@ table{width:100%;border-collapse:collapse;font-size:.93rem}
 th{font:600 .8rem var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
 td{padding:10px 8px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
 td.p{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;padding-right:0}
+.flash .q{font-size:1.2rem}
+.fname{display:block;margin-top:6px;font-family:var(--display);font-size:1.5rem;font-weight:700;text-transform:uppercase;color:var(--accent);line-height:1.15}
+.back{margin-top:4px;padding:14px;border-radius:8px;background:var(--gold-soft);font-size:1rem;line-height:1.55}
+.flash .row .btn{flex:1}
+.trick{border-top:1px solid var(--line);padding-bottom:6px}
+.trick td{padding:6px 8px 6px 0}
+.trick td.p{text-align:left;width:56px}
 .veg{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--ok);border:1px solid var(--ok);border-radius:4px;padding:0 4px;white-space:nowrap}
 .info{margin:0 0 16px;padding-left:18px;color:var(--muted);font-size:.92rem}
 .info li{margin:3px 0}
@@ -100,7 +107,9 @@ td.p{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;paddi
 </header>
 
 <nav><div class="tabs" role="tablist">
-  <button role="tab" data-tab="piano" aria-selected="true">Piano</button>
+  <button role="tab" data-tab="ripasso" aria-selected="true">Ripasso</button>
+  <button role="tab" data-tab="trucchi" aria-selected="false">Trucchi</button>
+  <button role="tab" data-tab="piano" aria-selected="false">Piano</button>
   <button role="tab" data-tab="quiz" aria-selected="false">Quiz vino</button>
   <button role="tab" data-tab="carta" aria-selected="false">Carta vini</button>
   <button role="tab" data-tab="menu" aria-selected="false">Menu FM</button>
@@ -108,10 +117,26 @@ td.p{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;paddi
   <button role="tab" data-tab="banco" aria-selected="false">Al banco</button>
 </div></nav>
 
+<!-- RIPASSO -->
+<section id="ripasso">
+  <h2>Ripasso di oggi</h2>
+  <p class="lead">15 minuti al giorno. Leggi la domanda, rispondi a voce alta, poi gira la carta. Se sbagli, la carta torna prima della fine. Se la sai, la rivedrai tra qualche giorno.</p>
+  <div class="chips" id="deckChips"></div>
+  <div class="stats" id="srsStats"></div>
+  <div id="srsBox"></div>
+</section>
+
+<!-- TRUCCHI -->
+<section id="trucchi" hidden>
+  <h2>Trucchi per ricordare</h2>
+  <p class="lead">Schemi e associazioni per memorizzare a gruppi invece che una voce alla volta. Ripetili ad alta voce prima di dormire.</p>
+  <div id="tricks"></div>
+</section>
+
 <!-- PIANO -->
-<section id="piano">
+<section id="piano" hidden>
   <h2>Piano di dicembre</h2>
-  <p class="lead">Due moduli a settimana, 10 minuti ciascuno. Dopo ogni modulo fai il suo quiz. Le spunte restano salvate su questo telefono.</p>
+  <p class="lead">Ogni giorno: 15 minuti di Ripasso. In più, due moduli a settimana da 10 minuti ciascuno, ognuno seguito dal suo quiz. Le spunte restano salvate su questo telefono.</p>
   <div class="progress"><div class="bar"><i id="planBar"></i></div><span id="planTxt">0/0</span></div>
   <div id="plan"></div>
 </section>
@@ -194,8 +219,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
 /* ---------- TABS ---------- */
-const tabs=["piano","quiz","carta","menu","abbina","banco"];
-function show(t){if(!tabs.includes(t))t="piano";tabs.forEach(x=>{$("#"+x).hidden=x!==t});document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));store.set("fm-tab",t)}
+const tabs=["ripasso","trucchi","piano","quiz","carta","menu","abbina","banco"];
+function show(t){if(!tabs.includes(t))t="ripasso";tabs.forEach(x=>{$("#"+x).hidden=x!==t});document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));store.set("fm-tab",t)}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{show(b.dataset.tab);history.replaceState(null,"","#"+b.dataset.tab)});
 window.addEventListener("hashchange",()=>show(location.hash.slice(1)));
 
@@ -512,7 +537,107 @@ function renderBanco(){
   document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>{const t=b.dataset.t;const done=()=>{b.textContent="Copiato";setTimeout(()=>b.textContent="Copia",1500)};try{navigator.clipboard.writeText(t).then(done,()=>{})}catch(e){}});
 }
 
+/* ---------- RIPASSO (ripetizione dilazionata) ---------- */
+// Scatole: 1 = domani, 2 = tra 2 giorni, 3 = tra 4, 4 = tra 7, 5 = tra 14 (imparata)
+const GAP=[0,1,2,4,7,14];
+const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5)};
+function buildCards(){
+  const c=[];
+  W.forEach((w,i)=>{
+    const nm=w[1]+(w[2]?" – "+w[2]:"");
+    const pr=[w[3]?`Calice ${w[3]} €`:"",w[4]?`Bottiglia ${w[4]} €`:""].filter(Boolean).join(" · ");
+    c.push({id:"wp"+i,deck:"Carta vini",f:`Quanto costa?\n${nm}`,b:pr+(w[3]?"":"\n(non si vende al calice)")+(w[4]?"":"\n(si vende solo al calice)")});
+    if(w[5]||w[6])c.push({id:"wu"+i,deck:"Carta vini",f:`Uva e zona?\n${nm}`,b:[w[5]&&"Uva: "+w[5],w[6]&&"Zona: "+w[6]].filter(Boolean).join("\n")});
+    c.push({id:"wd"+i,deck:"Carta vini",f:`Com'è? Descrivilo al cliente.\n${nm}`,b:w[7]+(w[8]?"\nCon: "+w[8]:"")});
+  });
+  M.forEach((m,i)=>{
+    if(m[3])c.push({id:"mi"+i,deck:"Menu",f:`Cosa c'è?\n${m[2]}`,b:m[3]+(m[4]?`\nPrezzo: ${m[4]} €`:"")});
+    if(m[4])c.push({id:"mp"+i,deck:"Menu",f:`Quanto costa?\n${m[2]}`,b:`${m[4]} €`});
+  });
+  Q.forEach((q,i)=>{if(q[0]!=="C")c.push({id:"q"+i,deck:"Vino (moduli)",f:q[1],b:q[2][q[3]]+"\n"+q[4]})});
+  return c;
+}
+const CARDS=buildCards();
+const DECKS=["Tutto","Carta vini","Menu","Vino (moduli)"];
+let deck=store.get("fm-deck","Carta vini"),srs=store.get("fm-srs",{}),sq=[],cur=null,flipped=false,doneToday=0;
+const NEW_PER_DAY=15;
+function renderDecks(){
+  $("#deckChips").innerHTML=DECKS.map(d=>`<button class="chip" data-d="${d}" aria-pressed="${d===deck}">${d}</button>`).join("");
+  document.querySelectorAll("#deckChips .chip").forEach(c=>c.onclick=()=>{deck=c.dataset.d;store.set("fm-deck",deck);renderDecks();startSrs()});
+}
+function inDeck(c){return deck==="Tutto"||c.deck===deck}
+function renderStats(){
+  const all=CARDS.filter(inDeck),seen=all.filter(c=>srs[c.id]),learned=all.filter(c=>srs[c.id]&&srs[c.id].b>=4);
+  const due=all.filter(c=>srs[c.id]&&srs[c.id].d<=today()).length;
+  $("#srsStats").innerHTML=`<div class="progress"><div class="bar"><i style="width:${learned.length/all.length*100}%"></i></div><span>${learned.length}/${all.length} imparate</span></div><p class="score">Viste ${seen.length} · da ripassare oggi ${due} · nuove oggi fino a ${NEW_PER_DAY}</p>`;
+}
+function startSrs(){
+  const t=today(),all=CARDS.filter(inDeck);
+  const due=shuffle(all.filter(c=>srs[c.id]&&srs[c.id].d<=t));
+  const newDone=store.get("fm-new-"+t+"-"+deck,0);
+  const fresh=all.filter(c=>!srs[c.id]).slice(0,Math.max(0,NEW_PER_DAY-newDone));
+  sq=[...due,...fresh];doneToday=0;renderStats();nextCard();
+}
+function nextCard(){
+  cur=sq.shift();flipped=false;const box=$("#srsBox");
+  if(!cur){box.innerHTML=`<div class="card end"><div class="big">Fatto</div><p>Per oggi hai finito${doneToday?` (${doneToday} carte)`:""}. Torna domani: il ripasso funziona se è un po' ogni giorno.</p><button class="btn ghost" id="more">Altre 10 carte nuove</button></div>`;$("#more").onclick=()=>{const t=today();sq=CARDS.filter(c=>inDeck(c)&&!srs[c.id]).slice(0,10);nextCard()};renderStats();return}
+  const [title,...rest]=cur.f.split("\n");
+  box.innerHTML=`<div class="card flash"><div class="qmeta"><span>${esc(cur.deck)}${srs[cur.id]?` · scatola ${srs[cur.id].b}`:" · nuova"}</span><span>ancora ${sq.length+1}</span></div><p class="q">${esc(title)}${rest.length?`<br><span class="fname">${esc(rest.join(" "))}</span>`:""}</p><div id="ans" hidden><div class="back">${esc(cur.b).replace(/\n/g,"<br>")}</div></div><div class="row" id="ctl"><span class="score">Rispondi a voce alta, poi gira</span><button class="btn" id="flip">Mostra risposta</button></div></div>`;
+  $("#flip").onclick=flip;$("#flip").focus();
+}
+function flip(){
+  flipped=true;$("#ans").hidden=false;
+  $("#ctl").innerHTML=`<button class="btn ghost" id="no">Non la sapevo</button><button class="btn" id="yes">La sapevo</button>`;
+  $("#no").onclick=()=>grade(false);$("#yes").onclick=()=>grade(true);$("#yes").focus();
+}
+function grade(ok){
+  const t=today(),was=srs[cur.id];
+  if(!was){const k="fm-new-"+t+"-"+deck;store.set(k,store.get(k,0)+1)}
+  if(ok){const b=Math.min(5,(was?was.b:0)+1);srs[cur.id]={b,d:t+GAP[b]}}
+  else{srs[cur.id]={b:1,d:t+1};sq.splice(Math.min(3,sq.length),0,cur)}
+  store.set("fm-srs",srs);doneToday++;renderStats();nextCard();
+}
+document.addEventListener("keydown",e=>{if($("#ripasso").hidden||!cur)return;if(e.key===" "&&!flipped){e.preventDefault();flip()}});
+
+/* ---------- TRUCCHI ---------- */
+const TR=[
+["Prezzi dei calici: una regola sola","<b>Bollicine 7 €, tutto il resto 6 €.</b> Trento DOC, Natusia e Franciacorta al calice costano 7 €. Tutti i bianchi e i rossi al calice costano 6 €."],
+["Prezzi delle bottiglie: a gruppi",`<table><tbody>
+<tr><td class="p">20 €</td><td>Aulente (il più economico)</td></tr>
+<tr><td class="p">24 €</td><td>Verdicchio, Ribolla Gialla, Thara, Valpolicella, Rosso Conero</td></tr>
+<tr><td class="p">25 €</td><td>Soave, Custoza, Sangiovese Atto II</td></tr>
+<tr><td class="p">26 €</td><td>Moscato Giallo, Barbera Pelisa</td></tr>
+<tr><td class="p">30 €</td><td>Natusia</td></tr>
+<tr><td class="p">33 €</td><td>Trento DOC Ascendum, Côtes de Provence Rosé</td></tr>
+<tr><td class="p">35 €</td><td>Franciacorta Ca' del Faro, Langhe Nebbiolo</td></tr>
+<tr><td class="p">70 €</td><td>Champagne Diebolt-Vallois (il più caro)</td></tr>
+</tbody></table><p class="score">Il Balitore si vende solo al calice. Custoza, Thara, Aulente, Rosé, Nebbiolo e Champagne si vendono solo in bottiglia.</p>`],
+["La carta come una mappa d'Italia",`<table><tbody>
+<tr><td><b>Piemonte</b></td><td>Barbera Pelisa, Langhe Nebbiolo, Natusia</td></tr>
+<tr><td><b>Lombardia</b></td><td>Franciacorta Ca' del Faro</td></tr>
+<tr><td><b>Trentino</b></td><td>Trento DOC Ascendum</td></tr>
+<tr><td><b>Alto Adige</b></td><td>Moscato Giallo</td></tr>
+<tr><td><b>Veneto</b></td><td>Soave e Valpolicella (tutti e due di Ca' Rugate), Custoza</td></tr>
+<tr><td><b>Friuli</b></td><td>Ribolla Gialla</td></tr>
+<tr><td><b>Emilia</b></td><td>Thara (Colli Piacentini)</td></tr>
+<tr><td><b>Romagna</b></td><td>Balitore, Atto II, Aulente: la nostra terra</td></tr>
+<tr><td><b>Marche</b></td><td>Verdicchio e Rosso Conero (tutti e due della zona di Ancona)</td></tr>
+<tr><td><b>Francia</b></td><td>Champagne e Côtes de Provence Rosé</td></tr>
+</tbody></table>`],
+["Coppie da ricordare insieme","<b>Ca' Rugate</b> fa due vini: il Soave (bianco) e il Valpolicella (rosso).<br><b>Ancona</b> dà due vini: il Verdicchio (bianco) e il Rosso Conero (rosso).<br><b>Due Sangiovese di Romagna:</b> Balitore va in legno ed è strutturato, Atto II va solo in acciaio ed è fresco.<br><b>Due Metodo Classico italiani al calice:</b> Trento (Chardonnay) e Natusia (Pinot Nero più Chardonnay)."],
+["Le trappole","<b>Il Moscato Giallo è secco.</b> Non va con i dolci.<br><b>Extra Dry è più dolce di Brut.</b> Lo dice il nome al contrario.<br><b>In carta non c'è un vino da dessert.</b><br><b>Il Verdicchio riposa in cemento</b>, non in legno."],
+["La scala del dosaggio, dal più secco al più dolce","Brut Nature (Pas Dosé) → Extra Brut → Brut → Extra Dry → Dry → Demi-Sec → Doux.<br>Trucco: dove c'è la parola <b>Brut</b> è secco. Dove c'è <b>Dry</b> è già più dolce del Brut."],
+["Temperature: più bollicine, più freddo","Bollicine 6-8 °C → bianchi e rosati 8-12 °C → rossi giovani 14-16 °C → rossi importanti 16-18 °C."],
+["Spritz: quasi tutti a 8 €","Spritz Aperol 6,50 · Spritz (Campari, Cynar o Select) 7,50 · Orange, Salentino e Uva 8,00 · BBB 9,00."],
+["Gin tonic: 8, poi 10, 12, 15","Gin Tonic o Gin Lemon classico 8 € (tra i Classici). Con tonica premium: Malfy, Citadelle, Nordes, Baladin 10 € · Gin Mare, Hendrick's e Dry Di Baldo 12 € · Paracelso e Nostradamus (Di Baldo) 15 €. Il Vermouth Tonic Di Baldo costa 15 €."],
+["Le birre","Le tre artigianali da 50 cl hanno nomi di Shakespeare e costano tutte 7,50 €: <b>Guglielmo</b> bionda, <b>Amleto</b> rossa, <b>Cordelia</b> IPA.<br>Baladin in lattina: Pop e Alla Ceca 5,50 €, Super Bitter 6 €. Baladin in bottiglia: Nazionale (gluten free) e Botanic Blonde (analcolica) 7 €, Radler al cedro 6,50 €.<br>Moretti e Ichnusa da 33 cl 4 €. Ichnusa non filtrata da 50 cl 6 €."],
+["Cucina: prezzi a scala","<b>Bruschette:</b> 11 (mozzarella, mortadella) · 12 (acciughe) · 13 (carciofi) · 14 (culatta).<br><b>Mozzarella:</b> 12 semplice, 14 con prosciutto o acciughe. La burrata costa 1 € in più.<br><b>Piade:</b> 9,9 · La Speciale + 10,5.<br><b>Primi:</b> lasagna e cannelloni 10 · pici 11 · ravioli 12,50.<br><b>Piatti unici:</b> mix di cereali 10 e 11 · Bowl Proteica, Tagliata, Chicke'n'Cheese 13 · Bowl Salmone 15.<br><b>Il piatto più caro:</b> Insalata Special, 16,5."],
+["Il metodo che funziona","1. Ripasso tutti i giorni, anche solo 10 minuti: meglio di 2 ore una volta.<br>2. Rispondi a voce alta prima di girare la carta.<br>3. Sii onesta: se hai esitato, premi \"Non la sapevo\".<br>4. Ripassa la sera e dormi: il sonno fissa i ricordi.<br>5. A gennaio, in negozio, guarda le bottiglie vere: vederle e toccarle aiuta tantissimo."]
+];
+function renderTricks(){$("#tricks").innerHTML=TR.map(t=>`<div class="trick"><h3>${esc(t[0])}</h3><div>${t[1]}</div></div>`).join("")}
+
 /* ---------- START ---------- */
 renderPlan();renderModChips();startQuiz();renderMenuChips();startMenu();renderPairs();renderCarta();renderBanco();
-show(location.hash.slice(1)||store.get("fm-tab","piano"));
+renderDecks();startSrs();renderTricks();
+show(location.hash.slice(1)||store.get("fm-tab","ripasso"));
 </script>
