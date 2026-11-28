@@ -1,0 +1,16 @@
+{
+  "name": "Insieme",
+  "short_name": "Insieme",
+  "description": "Spesa, promemoria, casa e conti: tutto condiviso, per noi due.",
+  "lang": "it",
+  "start_url": "./#spesa",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#f6f4ef",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,71 @@
+// Service worker: permette di aprire l'app anche senza connessione.
+// Cambia VERSION quando pubblichi una nuova versione dei file.
+const VERSION = 'insieme-v1';
+const SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/app.css',
+  './js/app.js',
+  './js/store.js',
+  './js/sync.js',
+  './js/spesa.js',
+  './js/settings.js',
+  './js/categories.js',
+  './js/ui.js',
+  './js/config.js',
+  './icons/icon-192.png',
+  './icons/apple-touch-icon.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+
+  // File dell'app: prima la rete (così gli aggiornamenti arrivano subito), poi la copia salvata.
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((r) => r || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()))),
+    );
+    return;
+  }
+
+  // Libreria di sincronizzazione dal CDN: versione fissa, quindi va bene la copia salvata.
+  if (url.hostname === 'cdn.jsdelivr.net') {
+    event.respondWith(
+      caches.match(req).then(
+        (hit) =>
+          hit ||
+          fetch(req).then((res) => {
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(VERSION).then((c) => c.put(req, copy));
+            }
+            return res;
+          }),
+      ),
+    );
+  }
+  // Le chiamate a Supabase passano direttamente.
+});

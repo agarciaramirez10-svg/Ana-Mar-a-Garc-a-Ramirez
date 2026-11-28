@@ -1,0 +1,336 @@
+// Sezione Spesa: lista condivisa divisa per reparto, prodotti abituali,
+// modifica, "nel carrello" e invio della lista.
+
+import { CATEGORIES, CATEGORY_BY_ID, guessCategory, normalize } from './categories.js';
+import { prefs } from './store.js';
+import { esc, openSheet, toast } from './ui.js';
+
+const STARTER_IDEAS = ['Latte', 'Pane', 'Uova', 'Acqua', 'Frutta', 'Caffè', 'Pasta', 'Carta igienica'];
+const UNIT = '(?:kg|g|gr|hg|l|lt|ml|cl|pz|pezzi|conf|confezioni|bottiglie|vasetti)';
+
+/** "2 latte" -> {quantity:"2", name:"latte"}; "mele 1kg" -> {quantity:"1kg", name:"mele"} */
+export function parseEntry(text) {
+  const t = text.trim().replace(/\s+/g, ' ');
+  let m = t.match(new RegExp(`^(\\d+(?:[.,]\\d+)?\\s*${UNIT}?|x\\s?\\d+)\\s+(.+)$`, 'i'));
+  if (m) return { quantity: m[1].replace(/\s+/g, ''), name: m[2] };
+  m = t.match(new RegExp(`^(.+?)\\s+(x\\s?\\d+|\\d+(?:[.,]\\d+)?\\s*${UNIT}?)$`, 'i'));
+  if (m) return { quantity: m[2].replace(/\s+/g, ''), name: m[1] };
+  return { quantity: '', name: t };
+}
+
+const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Storico: quante volte ogni prodotto è stato messo in lista (anche quelli già comprati). */
+function history(items) {
+  const map = new Map();
+  for (const it of items.everything()) {
+    const key = normalize(it.name);
+    if (!key) continue;
+    const h = map.get(key) || { key, name: it.name, category: it.category, count: 0, last: 0 };
+    h.count += 1;
+    const t = Date.parse(it.created_at) || 0;
+    if (t >= h.last) Object.assign(h, { last: t, name: it.name, category: it.category });
+    map.set(key, h);
+  }
+  return [...map.values()];
+}
+
+export function mountSpesa(root, items, { setSubtitle }) {
+  root.innerHTML = `
+    <form class="addbar" id="add-form" autocomplete="off">
+      <input id="add-input" type="text" inputmode="text" enterkeyhint="done" autocapitalize="sentences"
+        placeholder="Aggiungi… (es. 2 latte)" aria-label="Prodotto da aggiungere" />
+      <button class="add-btn" type="submit" aria-label="Aggiungi">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </button>
+      <ul class="suggest" id="suggest" hidden></ul>
+    </form>
+    <section id="habits" class="habits"></section>
+    <section id="list"></section>`;
+
+  const form = root.querySelector('#add-form');
+  const input = root.querySelector('#add-input');
+  const suggest = root.querySelector('#suggest');
+  const habits = root.querySelector('#habits');
+  const list = root.querySelector('#list');
+
+  const activeKeys = () => new Set(items.all().filter((i) => !i.done).map((i) => normalize(i.name)));
+
+  function add(text, category) {
+    const { name, quantity } = parseEntry(text);
+    if (!name) return;
+    const key = normalize(name);
+    const all = items.all();
+    const open = all.find((i) => !i.done && normalize(i.name) === key);
+    if (open) {
+      if (quantity && quantity !== open.quantity) {
+        items.upsert({ id: open.id, quantity });
+        toast(`${open.name}: quantità aggiornata`);
+      } else {
+        toast(`${open.name} è già in lista`);
+      }
+      flash(open.id);
+      return;
+    }
+    const inCart = all.find((i) => i.done && normalize(i.name) === key);
+    if (inCart) {
+      items.upsert({ id: inCart.id, done: false, quantity: quantity || inCart.quantity });
+      flash(inCart.id);
+      return;
+    }
+    const row = items.upsert({
+      name: capitalize(name),
+      quantity: quantity || null,
+      category: category || guessCategory(name),
+      note: null,
+      done: false,
+      added_by: prefs.displayName || null,
+    });
+    flash(row.id);
+  }
+
+  function flash(id) {
+    requestAnimationFrame(() => {
+      const el = list.querySelector(`[data-id="${CSS.escape(id)}"]`);
+      if (!el) return;
+      el.classList.remove('flash');
+      void el.offsetWidth;
+      el.classList.add('flash');
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
+
+  // ---- inserimento e suggerimenti ----
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    add(input.value);
+    input.value = '';
+    renderSuggest();
+  });
+
+  function renderSuggest() {
+    const q = normalize(parseEntry(input.value).name);
+    if (!q) {
+      suggest.hidden = true;
+      return;
+    }
+    const active = activeKeys();
+    const matches = history(items)
+      .filter((h) => !active.has(h.key) && h.key !== q && h.key.includes(q))
+      .sort((a, b) => (b.key.startsWith(q) - a.key.startsWith(q)) || b.count - a.count)
+      .slice(0, 5);
+    suggest.innerHTML = matches
+      .map((h) => `<li><button type="button" data-name="${esc(h.name)}" data-cat="${esc(h.category)}">${CATEGORY_BY_ID[h.category]?.emoji || '🛒'} ${esc(h.name)}</button></li>`)
+      .join('');
+    suggest.hidden = !matches.length;
+  }
+
+  input.addEventListener('input', renderSuggest);
+  input.addEventListener('blur', () => setTimeout(() => (suggest.hidden = true), 150));
+  suggest.addEventListener('pointerdown', (e) => e.preventDefault()); // non perdere il focus
+  suggest.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const { quantity } = parseEntry(input.value);
+    add(quantity ? `${quantity} ${b.dataset.name}` : b.dataset.name, b.dataset.cat);
+    input.value = '';
+    renderSuggest();
+  });
+
+  // ---- prodotti abituali ----
+
+  function renderHabits() {
+    const active = activeKeys();
+    const hist = history(items);
+    let chips;
+    let title;
+    if (hist.length) {
+      title = 'Abituali';
+      chips = hist
+        .filter((h) => !active.has(h.key))
+        .sort((a, b) => b.count - a.count || b.last - a.last)
+        .slice(0, 12)
+        .map((h) => ({ name: h.name, cat: h.category }));
+    } else {
+      title = 'Idee rapide';
+      chips = STARTER_IDEAS.map((name) => ({ name, cat: guessCategory(name) }));
+    }
+    habits.hidden = !chips.length;
+    habits.innerHTML = `
+      <h3 class="section-label">${title}</h3>
+      <div class="chips">${chips
+        .map((c) => `<button type="button" class="chip" data-name="${esc(c.name)}" data-cat="${esc(c.cat)}"><span aria-hidden="true">+</span> ${esc(c.name)}</button>`)
+        .join('')}</div>`;
+  }
+
+  habits.addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (b) add(b.dataset.name, b.dataset.cat);
+  });
+
+  // ---- lista ----
+
+  function itemHTML(it) {
+    const meta = [it.note, it.added_by && it.added_by !== prefs.displayName ? `da ${it.added_by}` : ''].filter(Boolean).join(' · ');
+    return `
+      <li class="item${it.done ? ' done' : ''}" data-id="${esc(it.id)}">
+        <button type="button" class="check" data-action="toggle" aria-label="${it.done ? 'Rimetti in lista' : 'Preso'}: ${esc(it.name)}" aria-pressed="${it.done}">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="item-body" data-action="edit">
+          <span class="item-line"><span class="item-name">${esc(it.name)}</span>${it.quantity ? `<span class="qty">${esc(it.quantity)}</span>` : ''}</span>
+          ${meta ? `<span class="item-meta">${esc(meta)}</span>` : ''}
+        </button>
+      </li>`;
+  }
+
+  function render() {
+    const all = items.all();
+    const open = all.filter((i) => !i.done);
+    const done = all.filter((i) => i.done).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+
+    setSubtitle(open.length ? `${open.length} ${open.length === 1 ? 'prodotto' : 'prodotti'} da comprare` : all.length ? 'Tutto preso 🎉' : 'La lista è vuota');
+
+    const groups = CATEGORIES.map((c) => ({
+      ...c,
+      items: open.filter((i) => (CATEGORY_BY_ID[i.category] ? i.category : 'altro') === c.id).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)),
+    })).filter((g) => g.items.length);
+
+    let html = '';
+    if (!all.length) {
+      html = `
+        <div class="empty">
+          <div class="empty-icon" aria-hidden="true">🧺</div>
+          <p><b>Lista vuota.</b> Scrivi qui sopra cosa manca in casa, oppure tocca un'idea rapida.</p>
+          <p class="hint">Puoi scrivere anche la quantità: <i>2 latte</i>, <i>mele 1kg</i>.</p>
+        </div>`;
+    }
+    for (const g of groups) {
+      html += `
+        <section class="group">
+          <h3 class="group-title"><span aria-hidden="true">${g.emoji}</span> ${esc(g.label)} <span class="count">${g.items.length}</span></h3>
+          <ul class="items">${g.items.map(itemHTML).join('')}</ul>
+        </section>`;
+    }
+    if (done.length) {
+      html += `
+        <section class="group cart">
+          <div class="cart-head">
+            <h3 class="group-title"><span aria-hidden="true">✅</span> Nel carrello <span class="count">${done.length}</span></h3>
+            <button type="button" class="link-btn" data-action="clear">Svuota</button>
+          </div>
+          <ul class="items">${done.map(itemHTML).join('')}</ul>
+        </section>`;
+    }
+    if (open.length) {
+      html += `<button type="button" class="share-btn" data-action="share">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+        Invia la lista</button>`;
+    }
+    list.innerHTML = html;
+    renderHabits();
+  }
+
+  list.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const id = btn.closest('[data-id]')?.dataset.id;
+    const action = btn.dataset.action;
+    if (action === 'toggle') {
+      const it = items.get(id);
+      if (it) items.upsert({ id, done: !it.done });
+    } else if (action === 'edit') {
+      editItem(id);
+    } else if (action === 'clear') {
+      clearCart();
+    } else if (action === 'share') {
+      shareList();
+    }
+  });
+
+  function clearCart() {
+    const done = items.all().filter((i) => i.done);
+    items.upsertMany(done.map((i) => ({ id: i.id, deleted: true })));
+    toast(`${done.length} ${done.length === 1 ? 'prodotto tolto' : 'prodotti tolti'} dalla lista`, {
+      action: 'Annulla',
+      onAction: () => items.upsertMany(done.map((i) => ({ id: i.id, deleted: false }))),
+    });
+  }
+
+  async function shareList() {
+    const open = items.all().filter((i) => !i.done);
+    const lines = [];
+    for (const c of CATEGORIES) {
+      const g = open.filter((i) => (CATEGORY_BY_ID[i.category] ? i.category : 'altro') === c.id);
+      if (!g.length) continue;
+      lines.push(`${c.emoji} ${c.label}`);
+      for (const i of g) lines.push(`• ${i.name}${i.quantity ? ` (${i.quantity})` : ''}${i.note ? ` – ${i.note}` : ''}`);
+      lines.push('');
+    }
+    const text = `🛒 Lista della spesa\n\n${lines.join('\n').trim()}`;
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else {
+        await navigator.clipboard.writeText(text);
+        toast('Lista copiata: incollala dove vuoi');
+      }
+    } catch (err) {
+      if (err?.name !== 'AbortError') toast('Non sono riuscito a condividere la lista');
+    }
+  }
+
+  function editItem(id) {
+    const it = items.get(id);
+    if (!it) return;
+    openSheet({
+      title: 'Modifica prodotto',
+      render(body, close) {
+        body.innerHTML = `
+          <form class="form" id="edit-form">
+            <label class="field"><span>Prodotto</span>
+              <input name="name" value="${esc(it.name)}" required autocapitalize="sentences" /></label>
+            <label class="field"><span>Quantità</span>
+              <input name="quantity" value="${esc(it.quantity || '')}" placeholder="es. 2, 500g, 1 conf" /></label>
+            <label class="field"><span>Nota</span>
+              <input name="note" value="${esc(it.note || '')}" placeholder="es. senza lattosio, marca preferita…" /></label>
+            <fieldset class="field"><legend>Reparto</legend>
+              <div class="cat-grid">${CATEGORIES.map(
+                (c) => `<label class="cat-opt"><input type="radio" name="category" value="${c.id}" ${(CATEGORY_BY_ID[it.category] ? it.category : 'altro') === c.id ? 'checked' : ''} />
+                  <span><span aria-hidden="true">${c.emoji}</span> ${esc(c.label)}</span></label>`,
+              ).join('')}</div>
+            </fieldset>
+            ${it.added_by ? `<p class="hint">Aggiunto da ${esc(it.added_by)}</p>` : ''}
+            <div class="form-actions">
+              <button type="button" class="btn danger" id="delete-btn">Elimina</button>
+              <button type="submit" class="btn primary">Salva</button>
+            </div>
+          </form>`;
+        const f = body.querySelector('#edit-form');
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const d = new FormData(f);
+          const name = String(d.get('name')).trim();
+          if (!name) return;
+          items.upsert({
+            id,
+            name: capitalize(name),
+            quantity: String(d.get('quantity')).trim() || null,
+            note: String(d.get('note')).trim() || null,
+            category: d.get('category') || 'altro',
+          });
+          close();
+        });
+        body.querySelector('#delete-btn').addEventListener('click', () => {
+          items.remove(id);
+          close();
+          toast(`${it.name} eliminato`, { action: 'Annulla', onAction: () => items.upsert({ id, deleted: false }) });
+        });
+      },
+    });
+  }
+
+  items.addEventListener('change', render);
+  render();
+  return () => items.removeEventListener('change', render);
+}
