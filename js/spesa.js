@@ -24,7 +24,7 @@ const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
  * Mette un prodotto nella lista evitando i doppioni.
  * Ritorna { row, status } con status 'added' | 'exists' | 'updated' | 'restored'.
  */
-export function addToShopping(items, text, category) {
+export function addToShopping(items, text, category, { note = null } = {}) {
   const { name, quantity } = parseEntry(text);
   if (!name) return null;
   const key = normalize(name);
@@ -42,7 +42,7 @@ export function addToShopping(items, text, category) {
     name: capitalize(name),
     quantity: quantity || null,
     category: category || guessCategory(name),
-    note: null,
+    note,
     done: false,
     added_by: prefs.displayName || null,
   });

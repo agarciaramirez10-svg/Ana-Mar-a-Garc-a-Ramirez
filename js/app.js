@@ -3,6 +3,7 @@ import { sync } from './sync.js';
 import { mountSpesa } from './spesa.js';
 import { mountMenu } from './menu.js';
 import { mountOggi } from './oggi.js';
+import { mountCasa } from './casa.js';
 import { openSettings, STATUS_LABEL } from './settings.js';
 
 const collections = {
@@ -14,6 +15,12 @@ const collections = {
   ]),
   meals: new Collection('meals', 'dinner_menu', [
     'id', 'household_id', 'date', 'title', 'ingredients', 'deleted', 'created_at', 'updated_at',
+  ]),
+  rooms: new Collection('rooms', 'rooms', [
+    'id', 'household_id', 'name', 'emoji', 'sort', 'deleted', 'created_at', 'updated_at',
+  ]),
+  repairs: new Collection('repairs', 'repairs', [
+    'id', 'household_id', 'room_id', 'title', 'note', 'todos', 'to_buy', 'done', 'created_by', 'deleted', 'created_at', 'updated_at',
   ]),
 };
 
@@ -28,7 +35,7 @@ const ICONS = {
 const TABS = [
   { id: 'oggi', label: 'Oggi', mount: (el) => mountOggi(el, collections, { setSubtitle }) },
   { id: 'spesa', label: 'Spesa', mount: mountSpesaTab },
-  { id: 'casa', label: 'Casa', soon: 'Le riparazioni di casa divise per stanza: per ognuna le cose da fare e le cose da comprare, che si possono mandare direttamente nella lista della spesa.' },
+  { id: 'casa', label: 'Casa', mount: (el, sub) => mountCasa(el, { rooms: collections.rooms, repairs: collections.repairs, shopping: collections.shopping }, { setSubtitle, setTitle }, sub) },
   { id: 'soldi', label: 'Soldi', soon: 'Entrate e uscite per categoria, chi ha pagato, il totale del mese, un budget per categoria e i grafici per capire dove vanno i soldi.' },
 ];
 
@@ -49,6 +56,10 @@ function mountSpesaTab(el, sub) {
   return cene
     ? mountMenu(box, { meals: collections.meals, items: collections.shopping }, { setSubtitle })
     : mountSpesa(box, collections.shopping, { setSubtitle });
+}
+
+function setTitle(text) {
+  title.textContent = text;
 }
 
 function setSubtitle(text) {

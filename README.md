@@ -11,7 +11,7 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 | ☀️ Oggi | ✅ Bacheca di casa: messaggi per oggi, per un altro giorno o fissati, con "visto"; cena di stasera; scorciatoia per Google Calendar |
 | 🛒 Spesa | ✅ Lista per reparto, quantità ("2 latte"), note, prodotti abituali, suggerimenti, "nel carrello", invio della lista |
 | 🍽️ Cene | ✅ Menu della settimana (nella scheda Spesa), con ingredienti che vanno nella lista in un tocco |
-| 🏠 Casa | In arrivo: riparazioni per stanza, con cose da fare e da comprare |
+| 🏠 Casa | ✅ Riparazioni per stanza, con cose da fare e cose da comprare (che vanno nella spesa in un tocco); stanze modificabili |
 | 💶 Soldi | In arrivo: entrate, uscite, bilancio, esportazione Excel e copie di sicurezza |
 
 ## Come funziona la condivisione
@@ -54,6 +54,7 @@ js/app.js             schede e avvio
 js/oggi.js            sezione Oggi (bacheca e cena di stasera)
 js/spesa.js           sezione Spesa
 js/menu.js            cene della settimana
+js/casa.js            stanze e riparazioni
 js/dates.js           date in italiano
 js/categories.js      reparti e riconoscimento automatico ("latte" → Latticini)
 js/store.js           salvataggio sul telefono

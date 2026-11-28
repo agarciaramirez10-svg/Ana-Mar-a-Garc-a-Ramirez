@@ -456,6 +456,69 @@ button { cursor: pointer; }
 .inline-add .btn { height: 44px; }
 #ideas .section-label { margin-top: 2px; }
 
+/* ---- casa ---- */
+
+.rooms { list-style: none; margin: 14px 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.room-card {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 14px 14px 16px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: inherit; text-decoration: none;
+}
+.room-emoji { font-size: 28px; width: 36px; text-align: center; flex: none; }
+.room-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.room-main .item-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge {
+  flex: none;
+  min-width: 26px; height: 26px; padding: 0 8px;
+  border-radius: 13px;
+  background: var(--warn); color: #fff;
+  font-size: 14px; font-weight: 700;
+  display: grid; place-items: center;
+}
+.chev { color: var(--muted); font-size: 22px; flex: none; }
+.btn.wide { width: 100%; margin-bottom: 10px; }
+
+.room-head { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.back-link { color: var(--accent); font-weight: 600; text-decoration: none; padding: 6px 0; }
+.repairs { margin-bottom: 16px; }
+.repair { display: flex; align-items: center; padding-right: 14px; }
+.repair + .repair { border-top: 1px solid var(--line); }
+.repair-body {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-start;
+  padding: 13px 10px 13px 16px;
+  border: 0; background: none; text-align: left;
+}
+.repair.done .item-name { text-decoration: line-through; color: var(--muted); }
+
+.checklist { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 12px; overflow: hidden; }
+.checklist:empty { display: none; }
+.checklist li { display: flex; align-items: center; min-height: 46px; }
+.checklist li + li { border-top: 1px solid var(--line); }
+.check.small { width: 46px; height: 46px; }
+.check.small svg { width: 22px; height: 22px; padding: 3px; }
+.checklist li.done .check svg { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.checklist li.done .check-text { text-decoration: line-through; color: var(--muted); }
+.check-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.x-btn { border: 0; background: none; color: var(--muted); font-size: 20px; width: 44px; height: 44px; flex: none; }
+.select {
+  height: 48px; padding: 0 12px;
+  border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); font-size: 17px;
+}
+
+.emoji-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.emoji-opt {
+  aspect-ratio: 1;
+  border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 22px;
+}
+.emoji-opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+
 /* ---- barra delle schede ---- */
 
 .tabbar {

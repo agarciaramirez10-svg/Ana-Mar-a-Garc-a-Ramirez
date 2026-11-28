@@ -41,6 +41,20 @@ export function uuid() {
 
 const ts = (x) => Date.parse(x) || 0;
 
+/** UUID sempre uguale per lo stesso testo: le righe iniziali hanno lo stesso id su tutti i telefoni. */
+export function stableId(text) {
+  let hex = '';
+  for (const seed of [0x811c9dc5, 0x01000193, 0x2f8f5b11, 0x9e3779b9]) {
+    let h = seed >>> 0;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    hex += h.toString(16).padStart(8, '0');
+  }
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 export const LOCAL_HOUSEHOLD = 'local';
 
 /**
@@ -105,6 +119,23 @@ export class Collection extends EventTarget {
 
   remove(id) {
     return this.upsert({ id, deleted: true });
+  }
+
+  /**
+   * Righe iniziali (es. le stanze di default). Hanno una data "antica", così
+   * qualsiasi modifica vera fatta su un altro telefono vince sempre su di loro.
+   */
+  seed(list) {
+    const old = '2000-01-01T00:00:00.000Z';
+    for (const data of list) {
+      if (this.rows.has(data.id)) continue;
+      const row = { deleted: false, ...data, created_at: old, updated_at: old, household_id: prefs.householdId || LOCAL_HOUSEHOLD };
+      this.rows.set(row.id, row);
+      this.pending.set(row.id, row);
+    }
+    this.persist();
+    this.emit();
+    this.syncer?.schedule(this);
   }
 
   // ---- usati da sync.js ----

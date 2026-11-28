@@ -182,6 +182,53 @@ create policy "cene della propria casa" on public.dinner_menu
   using (public.is_member(household_id))
   with check (public.is_member(household_id));
 
+-- ---------------------------------------------------------------- casa: stanze e riparazioni
+
+create table if not exists public.rooms (
+  id           uuid primary key,
+  household_id uuid not null references public.households(id) on delete cascade,
+  name         text not null,
+  emoji        text,
+  sort         integer not null default 0,
+  deleted      boolean not null default false,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create index if not exists rooms_household_idx on public.rooms(household_id);
+
+create table if not exists public.repairs (
+  id           uuid primary key,
+  household_id uuid not null references public.households(id) on delete cascade,
+  room_id      uuid,
+  title        text not null,
+  note         text,
+  todos        jsonb not null default '[]'::jsonb,
+  to_buy       jsonb not null default '[]'::jsonb,
+  done         boolean not null default false,
+  created_by   text,
+  deleted      boolean not null default false,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create index if not exists repairs_household_idx on public.repairs(household_id);
+
+alter table public.rooms enable row level security;
+alter table public.repairs enable row level security;
+
+drop policy if exists "stanze della propria casa" on public.rooms;
+create policy "stanze della propria casa" on public.rooms
+  for all to authenticated
+  using (public.is_member(household_id))
+  with check (public.is_member(household_id));
+
+drop policy if exists "riparazioni della propria casa" on public.repairs;
+create policy "riparazioni della propria casa" on public.repairs
+  for all to authenticated
+  using (public.is_member(household_id))
+  with check (public.is_member(household_id));
+
 -- ---------------------------------------------------------------- tempo reale
 
 -- Aggiornamenti in tempo reale tra i telefoni.
@@ -192,7 +239,7 @@ begin
   if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     return;
   end if;
-  foreach t in array array['shopping_items', 'board_notes', 'dinner_menu'] loop
+  foreach t in array array['shopping_items', 'board_notes', 'dinner_menu', 'rooms', 'repairs'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
