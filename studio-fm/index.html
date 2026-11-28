@@ -1,0 +1,420 @@
+<title>Studio FM</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow column built for the phone, sticky tab bar, cards only for quiz questions */
+:root{
+  --bg:#fbfaf8; --surface:#ffffff; --fg:#1d1a1c; --muted:#6b6468; --line:#e7e2e4;
+  --accent:#c4174f; --accent-soft:#fbe6ed; --gold:#e8a41c; --gold-soft:#fdf1d6;
+  --ok:#1f7a4d; --ok-soft:#e2f3ea; --bad:#b3261e; --bad-soft:#fbe4e2;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#17141a; --surface:#211d24; --fg:#f2eef0; --muted:#a79fa4; --line:#363038;
+  --accent:#ff5c8d; --accent-soft:#3a1c27; --gold:#f2b84b; --gold-soft:#3a2f17;
+  --ok:#5fd39a; --ok-soft:#17321f; --bad:#ff8a80; --bad-soft:#3a1b1a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17141a; --surface:#211d24; --fg:#f2eef0; --muted:#a79fa4; --line:#363038;
+  --accent:#ff5c8d; --accent-soft:#3a1c27; --gold:#f2b84b; --gold-soft:#3a2f17;
+  --ok:#5fd39a; --ok-soft:#17321f; --bad:#ff8a80; --bad-soft:#3a1b1a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:680px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+header h1{font-family:var(--display);font-weight:700;font-size:2.4rem;line-height:1;margin:0;letter-spacing:.01em;text-transform:uppercase}
+header h1 span{color:var(--accent)}
+header p{margin:.4rem 0 0;color:var(--muted);max-width:60ch}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);margin-top:16px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav .tabs{display:flex;gap:4px;min-width:max-content}
+nav button{font:600 1.05rem var(--display);text-transform:uppercase;letter-spacing:.04em;background:none;border:0;color:var(--muted);padding:12px 10px;border-bottom:3px solid transparent;cursor:pointer}
+nav button[aria-selected="true"]{color:var(--fg);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section{padding-top:20px}
+h2{font-family:var(--display);font-weight:700;font-size:1.6rem;text-transform:uppercase;margin:0 0 4px;text-wrap:balance}
+h3{font-family:var(--display);font-weight:600;font-size:1.2rem;text-transform:uppercase;letter-spacing:.03em;margin:22px 0 8px}
+.lead{color:var(--muted);margin:0 0 16px}
+.progress{display:flex;align-items:center;gap:10px;margin:8px 0 18px;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+.week{border-top:1px solid var(--line);padding:14px 0}
+.week-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.week-h b{font-family:var(--display);font-size:1.2rem;text-transform:uppercase}
+.week-h small{color:var(--muted);font-variant-numeric:tabular-nums}
+.task{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
+.task input{width:20px;height:20px;margin-top:2px;accent-color:var(--accent);flex:none}
+.task label{cursor:pointer}
+.task .sub{display:block;color:var(--muted);font-size:.88rem}
+.task input:checked + label{color:var(--muted);text-decoration:line-through}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{font:500 .85rem var(--body);border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+.qmeta{display:flex;justify-content:space-between;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.q{font-size:1.12rem;font-weight:600;margin:8px 0 14px;text-wrap:balance}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;font:500 .98rem var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;cursor:pointer}
+.opt:disabled{cursor:default}
+.opt.right{background:var(--ok-soft);border-color:var(--ok);color:var(--fg)}
+.opt.wrong{background:var(--bad-soft);border-color:var(--bad)}
+.why{margin-top:14px;padding:12px 14px;border-radius:8px;background:var(--gold-soft);font-size:.93rem}
+.why b{display:block;margin-bottom:2px}
+.row{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap}
+.btn{font:600 1rem var(--display);text-transform:uppercase;letter-spacing:.05em;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 18px;cursor:pointer}
+.btn.ghost{background:none;color:var(--fg);border:1px solid var(--line)}
+.score{font-variant-numeric:tabular-nums;color:var(--muted)}
+.star{color:var(--gold)}
+.mark{background:var(--gold-soft);border-radius:3px;padding:0 4px}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+.tbl{overflow-x:auto}
+th{font:600 .8rem var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
+td{padding:10px 8px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.p{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;padding-right:0}
+.pair{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:4px}
+.pair .dish{font-weight:600}
+.pair .dish small{font-weight:400;color:var(--muted)}
+.pair .w{display:flex;gap:8px}
+.pair .w span:first-child{flex:none;width:68px;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.05em;padding-top:2px}
+.note{border-left:3px solid var(--gold);padding:8px 12px;background:var(--gold-soft);border-radius:0 6px 6px 0;font-size:.92rem;margin:16px 0}
+.phrase{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.phrase q{flex:1;font-style:italic}
+.phrase q::before,.phrase q::after{content:""}
+.copy{font:500 .8rem var(--body);background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:4px 8px;cursor:pointer;flex:none}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cols>div{min-width:0}
+@media (max-width:560px){.cols{grid-template-columns:1fr}}
+.do li{margin:4px 0}
+.end{text-align:center;padding:24px 8px}
+.end .big{font:700 3rem var(--display);color:var(--accent);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Studio <span>FM</span></h1>
+  <p>Il tuo allenamento di dicembre: i 9 moduli sul vino e il menu di fmarket café, per arrivare pronta al 1° gennaio.</p>
+</header>
+
+<nav><div class="tabs" role="tablist">
+  <button role="tab" data-tab="piano" aria-selected="true">Piano</button>
+  <button role="tab" data-tab="quiz" aria-selected="false">Quiz vino</button>
+  <button role="tab" data-tab="menu" aria-selected="false">Menu FM</button>
+  <button role="tab" data-tab="abbina" aria-selected="false">Abbinamenti</button>
+  <button role="tab" data-tab="banco" aria-selected="false">Al banco</button>
+</div></nav>
+
+<!-- PIANO -->
+<section id="piano">
+  <h2>Piano di dicembre</h2>
+  <p class="lead">Due moduli a settimana, 10 minuti ciascuno. Dopo ogni modulo fai il suo quiz. Le spunte restano salvate su questo telefono.</p>
+  <div class="progress"><div class="bar"><i id="planBar"></i></div><span id="planTxt">0/0</span></div>
+  <div id="plan"></div>
+</section>
+
+<!-- QUIZ VINO -->
+<section id="quiz" hidden>
+  <h2>Quiz vino</h2>
+  <p class="lead">Domande prese dai 9 moduli. Scegli un modulo o fai il ripasso misto.</p>
+  <div class="chips" id="modChips"></div>
+  <div id="quizBox"></div>
+</section>
+
+<!-- MENU -->
+<section id="menu" hidden>
+  <h2>Menu FM</h2>
+  <p class="lead">Ingredienti e prezzi dalle foto del menu. Le voci con <span class="star">★</span> sono quelle che hai evidenziato in giallo.</p>
+  <div class="chips" id="menuModes">
+    <button class="chip" data-mode="quiz" aria-pressed="true">Quiz</button>
+    <button class="chip" data-mode="list" aria-pressed="false">Consulta</button>
+  </div>
+  <div class="chips" id="menuCats"></div>
+  <div id="menuBox"></div>
+</section>
+
+<!-- ABBINAMENTI -->
+<section id="abbina" hidden>
+  <h2>Abbinamenti FM</h2>
+  <p class="lead">Le regole del modulo 8 applicate ai piatti del menu. Per ogni piatto: lo stile di vino da cercare in carta e un'alternativa già presente nel menu bevande.</p>
+  <div class="note"><b>Da completare:</b> la carta dei vini è nel QR code e non l'ho ancora vista. Quando me la mandi, al posto dello stile scrivo il nome del vino preciso.</div>
+  <div id="pairs"></div>
+</section>
+
+<!-- AL BANCO -->
+<section id="banco" hidden>
+  <h2>Al banco</h2>
+  <p class="lead">Dal modulo 9: cosa dire, cosa evitare e cosa fare nelle situazioni difficili.</p>
+  <h3>Le 3 domande per consigliare</h3>
+  <div id="ask"></div>
+  <h3>Frasi pronte</h3>
+  <div id="phrases"></div>
+  <div class="cols">
+    <div><h3>Da fare</h3><ul class="do" id="dos"></ul></div>
+    <div><h3>Da non fare mai</h3><ul class="do" id="donts"></ul></div>
+  </div>
+  <h3>Situazioni difficili</h3>
+  <div class="tbl"><table><thead><tr><th>Situazione</th><th>Cosa fai</th></tr></thead><tbody id="hard"></tbody></table></div>
+  <h3>Servire</h3>
+  <div class="tbl"><table><thead><tr><th>Vino</th><th>Temperatura</th><th>Bicchiere</th></tr></thead><tbody>
+    <tr><td>Bollicine</td><td>6-8 °C</td><td>Flûte o calice stretto</td></tr>
+    <tr><td>Bianco e rosato</td><td>8-12 °C</td><td>Calice medio</td></tr>
+    <tr><td>Rosso giovane</td><td>14-16 °C</td><td>Calice ampio</td></tr>
+    <tr><td>Rosso importante</td><td>16-18 °C</td><td>Calice molto ampio</td></tr>
+  </tbody></table></div>
+  <p class="lead" style="margin-top:10px">Versa un terzo di calice. Una bottiglia da 75 cl fa circa 5 calici. Bottiglia aperta: fermi in frigo 2-3 giorni, bollicine con tappo a pressione 1-2 giorni.</p>
+</section>
+</div>
+
+<script>
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- TABS ---------- */
+const tabs=["piano","quiz","menu","abbina","banco"];
+function show(t){if(!tabs.includes(t))t="piano";tabs.forEach(x=>{$("#"+x).hidden=x!==t});document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));store.set("fm-tab",t)}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{show(b.dataset.tab);history.replaceState(null,"","#"+b.dataset.tab)});
+window.addEventListener("hashchange",()=>show(location.hash.slice(1)));
+
+/* ---------- PIANO ---------- */
+const PLAN=[
+ {w:"Settimana 1",d:"1-7 dicembre",t:[["m1","Modulo 1 · Le basi","Famiglie del vino, etichetta, parole chiave"],["m2","Modulo 2 · Dall'uva al vino","Fermentazione, bucce, acciaio e barrique"],["q12","Quiz moduli 1 e 2",""]]},
+ {w:"Settimana 2",d:"8-14 dicembre",t:[["m3","Modulo 3 · I vitigni","Autoctoni, internazionali, cuvée"],["m4","Modulo 4 · Le bollicine","Metodo Classico, Charmat, ancestrale"],["q34","Quiz moduli 3 e 4",""],["men1","Menu: piatti del giorno","Fai il quiz Menu sulla categoria Cucina"]]},
+ {w:"Settimana 3",d:"15-21 dicembre",t:[["m5","Modulo 5 · Champagne, Franciacorta, dosaggi","Brut, Extra Dry e la trappola"],["m6","Modulo 6 · Denominazioni e zone","DOCG, DOC, IGT, l'Emilia-Romagna"],["q56","Quiz moduli 5 e 6",""],["men2","Menu: la sera e i C*ketti","Quiz Menu sulla categoria Sera"]]},
+ {w:"Settimana 4",d:"22-28 dicembre",t:[["m7","Modulo 7 · Degustare, servire, conservare","Vista, naso, bocca. Temperature"],["m8","Modulo 8 · Abbinamenti","Le 4 regole e le 3 domande"],["m9","Modulo 9 · Davanti al cliente","Cosa dire e cosa non dire mai"],["q789","Quiz moduli 7, 8 e 9",""],["men3","Menu: cocktail e birre","Quiz Menu sulla categoria Bar, con le voci ★"]]},
+ {w:"Ripasso finale",d:"29-31 dicembre",t:[["rip","Ripasso misto","Quiz vino su tutti i moduli: obiettivo 80%"],["abb","Abbinamenti FM","Ripeti ad alta voce un consiglio per 5 piatti"],["carta","Carta dei vini","Fotografa la carta del QR e mandamela"]]}
+];
+let done=store.get("fm-plan",{});
+function renderPlan(){
+  let tot=0,ok=0;
+  $("#plan").innerHTML=PLAN.map(w=>`<div class="week"><div class="week-h"><b>${w.w}</b><small>${w.d}</small></div>${w.t.map(([id,t,s])=>{tot++;if(done[id])ok++;return `<div class="task"><input type="checkbox" id="t-${id}" ${done[id]?"checked":""}><label for="t-${id}">${esc(t)}${s?`<span class="sub">${esc(s)}</span>`:""}</label></div>`}).join("")}</div>`).join("");
+  $("#planBar").style.width=(ok/tot*100)+"%";$("#planTxt").textContent=ok+"/"+tot;
+  document.querySelectorAll("#plan input").forEach(i=>i.onchange=()=>{done[i.id.slice(2)]=i.checked;store.set("fm-plan",done);renderPlan()});
+}
+
+/* ---------- QUIZ VINO ---------- */
+const Q=[
+[1,"Quali sono le 4 famiglie del vino?",["Bianco, rosso, rosato, bollicine","Bianco, rosso, dolce, secco","Fermo, frizzante, spumante, dolce","DOC, DOCG, IGT, vino"],0,"Quasi ogni bottiglia è bianco, rosso, rosato o bollicine."],
+[1,"Cosa significa \"secco\"?",["Con poco alcol","Non dolce","Senza bollicine","Invecchiato a lungo"],1,"Secco vuol dire non dolce. È il caso della maggior parte dei vini a tavola."],
+[1,"Cosa significa \"fermo\"?",["Senza bollicine","Non dolce","Servito freddo","Che non invecchia"],0,"Fermo = senza bollicine. Frizzante e spumante hanno le bollicine."],
+[1,"Quanti calici fa circa una bottiglia da 75 cl?",["3","5","8","10"],1,"Circa 5 calici."],
+[1,"Cosa trovi scritto come \"annata\" sull'etichetta?",["L'anno di imbottigliamento","L'anno della vendemmia","L'età della cantina","La scadenza"],1,"L'annata è l'anno in cui è stata raccolta l'uva."],
+[2,"Cosa succede durante la fermentazione?",["Si schiacciano gli acini","I lieviti trasformano lo zucchero in alcol","Si separano le bucce","Il vino riposa in botte"],1,"È qui che il mosto diventa vino."],
+[2,"Perché un rosso è rosso?",["Perché si usa solo uva nera","Perché le bucce restano a contatto per giorni o settimane","Perché si aggiunge colorante naturale","Perché riposa in barrique"],1,"Il succo è quasi sempre chiaro: il colore viene dalle bucce."],
+[2,"Un vino affinato in barrique avrà…",["Note di spezie, vaniglia e tostato","Più bollicine","Un gusto più fresco e fruttato","Meno alcol"],0,"Il legno aggiunge spezie, vaniglia e tostato. L'acciaio non aggiunge sapori."],
+[2,"Un cliente vuole \"un vino che sa di legno\". Cosa cerchi?",["Un bianco in acciaio","Un rosso affinato in barrique","Un Prosecco","Un rosato"],1,"La barrique (225 litri) dà il sapore di legno più marcato."],
+[2,"Cos'è un vino macerato (orange)?",["Un rosato","Un bianco fatto come un rosso, con le bucce","Un vino all'arancia","Un vino dolce"],1,"Colore ambrato e gusto deciso. Non è un rosato."],
+[3,"Cos'è un vitigno?",["Una zona di produzione","La varietà di uva","Il tipo di botte","Una cantina"],1,"Come le varietà di mela: Golden e Granny Smith non hanno lo stesso sapore."],
+[3,"Quale uva è alla base del Prosecco?",["Chardonnay","Glera","Sangiovese","Pinot Nero"],1,"Il Prosecco si fa con la Glera."],
+[3,"Un vino fatto mescolando uve o vini diversi si chiama…",["Monovitigno","Cuvée (o blend, taglio)","Riserva","Millesimato"],1,"Cuvée = assemblaggio. Non indica per forza qualità: descrive un metodo."],
+[3,"Quale vitigno è la base dei rossi di Romagna?",["Nebbiolo","Merlot","Sangiovese","Barbera"],2,"Il Sangiovese è la base del Chianti e dei rossi di Romagna: importante per FM."],
+[3,"Quale di questi è un vitigno internazionale?",["Nebbiolo","Vermentino","Chardonnay","Glera"],2,"Chardonnay, Sauvignon, Cabernet, Merlot, Pinot Nero e Syrah sono internazionali."],
+[4,"Cosa sono le bollicine?",["Aria entrata nella bottiglia","Anidride carbonica (CO2) intrappolata nel vino","Zucchero sciolto","Gas aggiunto sempre dall'esterno"],1,"Nasce da una seconda fermentazione in un contenitore chiuso."],
+[4,"Nel Metodo Classico, dove avviene la seconda fermentazione?",["In grandi autoclavi","Nella bottiglia stessa","In barrique","Nel bicchiere"],1,"In bottiglia, poi il vino riposa sui lieviti: profumi di crosta di pane."],
+[4,"Il Prosecco di solito si fa con il metodo…",["Classico","Charmat (Martinotti)","Ancestrale","Champenoise"],1,"Charmat: seconda fermentazione in autoclave, fresco e fruttato."],
+[4,"Che differenza c'è tra spumante e frizzante?",["Nessuna","Il frizzante ha meno bollicine e meno pressione","Lo spumante è sempre dolce","Il frizzante è solo rosso"],1,"Spumante oltre 3 atmosfere, frizzante circa 1-2,5."],
+[4,"Cos'è il perlage?",["Il tappo dello spumante","Il modo in cui salgono le bollicine","Il deposito di lieviti","La temperatura di servizio"],1,"Bollicine fini e persistenti sono un buon segno."],
+[5,"Qual è più secco?",["Extra Dry","Brut"],1,"La trappola: Extra Dry suona più secco, ma il Brut è più secco."],
+[5,"Champagne e Crémant…",["Sono lo stesso vino","Stesso metodo (Classico), zone diverse","Il Crémant è uno Champagne scadente","Il Crémant è italiano"],1,"Il Crémant è Metodo Classico francese fuori dalla Champagne, con uno stile proprio."],
+[5,"Cosa significa Blanc de Blancs?",["Solo uve bianche, di solito Chardonnay","Solo uve nere vinificate in bianco","Vino senza annata","Vino dolce"],0,"Fresco ed elegante. Blanc de Noirs = solo uve nere, più corposo."],
+[5,"Un \"millesimato\" è…",["Uno spumante di una sola annata","Uno spumante molto dolce","Uno spumante senza dosaggio","Un rosato"],0,"Annata indicata in etichetta, di solito più pregiato."],
+[5,"Pas Dosé / Dosaggio Zero vuol dire…",["Molto dolce","Secchissimo, 0-3 g/l di zucchero","Senza alcol","Senza bollicine"],1,"È il gradino più secco della scala."],
+[5,"Il Franciacorta è…",["Charmat lombardo","Metodo Classico DOCG della Lombardia","Uno Champagne italiano DOC","Un rosso"],1,"Solo Metodo Classico, denominazione DOCG."],
+[6,"Qual è la denominazione più severa?",["IGT","DOC","DOCG","Vino"],2,"DOCG: controlli e assaggio obbligatorio."],
+[6,"Una IGT è un vino scadente?",["Sì, sempre","No: ha regole più libere, alcuni vini celebri sono IGT","Sì, è vino da tavola","Solo se è rosso"],1,"La sigla dice da dove viene, non se piacerà."],
+[6,"Cosa significa \"Riserva\"?",["Ha invecchiato più a lungo prima della vendita","È fatto nella zona storica","Ha più bollicine","È un vino della casa"],0,"Classico = zona storica. Superiore = più gradazione o maturazione."],
+[6,"Vini simbolo dell'Emilia-Romagna?",["Barolo e Barbera","Lambrusco, Sangiovese di Romagna, Pignoletto, Albana","Chianti e Brunello","Prosecco e Amarone"],1,"Sono i vini del nostro territorio: i più probabili a FM."],
+[6,"Un cliente chiede \"un Chianti\". Cosa ti sta chiedendo?",["Un'uva","Una zona e uno stile","Un metodo","Una marca"],1,"Il Chianti si fa soprattutto con Sangiovese, ma il nome indica la zona."],
+[7,"I 3 passi della degustazione sono…",["Vista, naso, bocca","Aprire, versare, servire","Colore, prezzo, annata","Naso, bocca, deglutire"],0,"Vista: colore. Naso: profumi. Bocca: dolcezza, freschezza, tannino, corpo, persistenza."],
+[7,"Come riconosci un vino che sa di tappo?",["È troppo freddo","Odore di cartone bagnato o cantina umida, niente frutta","Ha il deposito","È troppo dolce"],1,"Si cambia la bottiglia senza discutere."],
+[7,"A che temperatura servi le bollicine?",["6-8 °C","10-12 °C","14-16 °C","Ambiente"],0,"Bianchi e rosati 8-12 °C, rossi giovani 14-16, importanti 16-18."],
+[7,"Quanto riempi il calice?",["Fino all'orlo","A metà","Un terzo","Due dita"],2,"Il resto serve a far uscire i profumi."],
+[7,"Il tannino si riconosce perché…",["Fa salivare","Asciuga la bocca e le gengive","È dolce sulla punta della lingua","Resta a lungo"],1,"Fa salivare = acidità. Tannino = asciuga, tipico dei rossi."],
+[7,"Una bottiglia di vino fermo aperta…",["Fuori dal frigo, 1 settimana","Tappata in frigo, anche il rosso, 2-3 giorni","Si butta a fine serata","In frigo solo se bianco"],1,"Le bollicine con tappo a pressione durano 1-2 giorni."],
+[8,"Freschezza contro grasso: con fritti e salumi…",["Rosso strutturato","Vino fresco o bollicine","Vino dolce","Acqua"],1,"Le bollicine \"puliscono la bocca\"."],
+[8,"Con i dolci serve un vino…",["Più dolce del cibo","Secco","Tannico","Molto freddo"],0,"Altrimenti il vino sembra amaro."],
+[8,"Pasta con sugo di carne (es. lasagna al ragù)?",["Bollicine dolci","Rosso giovane e fresco (Sangiovese, Barbera)","Bianco aromatico","Moscato"],1,"Peso con peso."],
+[8,"Quali sono le 3 domande per consigliare?",["Nome, età, budget","Cosa ci mangia? Fresco o deciso? Quanto pensava di spendere?","Bianco o rosso? Calice o bottiglia? Annata?","Ha fretta? È solo? Paga ora?"],1,"Con queste tre risposte si propone quasi sempre una bottiglia."],
+[9,"Un cliente ti chiede un vino che non conosci. Cosa dici?",["Invento qualcosa di plausibile","\"Non lo conosco bene, mi informo subito\"","\"È il migliore che abbiamo\"","Cambio discorso"],1,"Ammettere ti rende credibile. Inventare fa perdere fiducia."],
+[9,"Quante opzioni proponi?",["Tutta la carta","Due","Solo la più cara","Nessuna, sceglie lui"],1,"Una più leggera e una più decisa. Troppa scelta confonde."],
+[9,"Un cliente è alticcio. Cosa fai?",["Servo ancora, è un cliente","Non servo altro alcol, offro acqua e avviso un collega o il titolare","Gli dico che ha bevuto troppo davanti a tutti","Lo ignoro"],1,"Con garbo, senza giudicare."],
+[9,"Domanda su allergeni o solfiti?",["Rispondo a memoria","Leggo l'etichetta o chiedo a un collega","Dico che non ce ne sono","Dico di chiedere al produttore"],1,"Mai a memoria."],
+[9,"Il cliente sbaglia il nome di un vino. Cosa fai?",["Lo correggo subito","Uso io il nome giusto senza sottolinearlo","Rido","Faccio finta di niente e porto un altro vino"],1,"Non metterlo mai in imbarazzo davanti agli altri."]
+];
+const MODS=["Tutti",1,2,3,4,5,6,7,8,9];
+let qMod="Tutti",qList=[],qi=0,qScore=0;
+function startQuiz(){
+  qList=shuffle(Q.filter(q=>qMod==="Tutti"||q[0]===qMod));
+  if(qMod==="Tutti")qList=qList.slice(0,15);
+  qi=0;qScore=0;renderQ();
+}
+function renderQ(){
+  const box=$("#quizBox");
+  if(qi>=qList.length){
+    const pct=Math.round(qScore/qList.length*100);
+    const best=store.get("fm-best",{});const k=String(qMod);if(!best[k]||pct>best[k]){best[k]=pct;store.set("fm-best",best)}
+    box.innerHTML=`<div class="card end"><div class="big">${qScore}/${qList.length}</div><p>${pct>=80?"Ottimo: questo modulo è tuo.":pct>=60?"Buono. Rileggi le risposte sbagliate e riprova.":"Rileggi il modulo con calma e rifai il quiz domani."}</p><button class="btn" id="again">Ricomincia</button></div>`;
+    $("#again").onclick=startQuiz;return;
+  }
+  const [m,q,opts,ans,why]=qList[qi];
+  const order=shuffle(opts.map((o,i)=>i));
+  box.innerHTML=`<div class="card"><div class="qmeta"><span>Modulo ${m}</span><span>${qi+1} / ${qList.length}</span></div><p class="q">${esc(q)}</p><div class="opts">${order.map(i=>`<button class="opt" data-i="${i}">${esc(opts[i])}</button>`).join("")}</div><div id="fb"></div></div>`;
+  box.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.i,ok=i===ans;if(ok)qScore++;
+    box.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(+x.dataset.i===ans)x.classList.add("right")});
+    if(!ok)b.classList.add("wrong");
+    $("#fb").innerHTML=`<div class="why"><b>${ok?"Giusto":"Non proprio"}</b>${esc(why)}</div><div class="row"><span class="score">Punteggio ${qScore}/${qi+1}</span><button class="btn" id="next">${qi+1<qList.length?"Avanti":"Risultato"}</button></div>`;
+    $("#next").onclick=()=>{qi++;renderQ()};$("#next").focus();
+  });
+}
+function renderModChips(){
+  const best=store.get("fm-best",{});
+  $("#modChips").innerHTML=MODS.map(m=>`<button class="chip" data-m="${m}" aria-pressed="${m===qMod}">${m==="Tutti"?"Ripasso misto":"Mod. "+m}${best[String(m)]!=null?` · ${best[String(m)]}%`:""}</button>`).join("");
+  document.querySelectorAll("#modChips .chip").forEach(c=>c.onclick=()=>{qMod=c.dataset.m==="Tutti"?"Tutti":+c.dataset.m;renderModChips();startQuiz()});
+}
+
+/* ---------- MENU ---------- */
+// [categoria, sezione, nome, descrizione, prezzo, evidenziato]
+const M=[
+["Cucina","Bruschettone","Bruschetta acciughe","pane di San Patrignano, acciughe, burro e pomodorini","12"],
+["Cucina","Bruschettone","Bruschetta mozzarella","pane di San Patrignano, pomodorini, mozzarella, origano e olio evo","11"],
+["Cucina","Bruschettone","Bruschetta mortadella","pane di San Patrignano, mortadella, olio evo","11"],
+["Cucina","Bruschettone","Bruschetta carciofi","pane di San Patrignano, stracciatella, carciofi romani e ciccioli","13"],
+["Cucina","Bruschettone","Bruschetta culatta","pane di San Patrignano, stracciatella, menta, zucchine e culatta emiliana","14"],
+["Cucina","Piade","Piada La Tradizionale","prosciutto crudo, squacquerone e rucola","9,9"],
+["Cucina","Piade","Piada La Speciale","Bucciato di Romagna, rucola e verdure grigliate","9,9"],
+["Cucina","Piade","Piada La Speciale +","come La Speciale, con prosciutto di Praga","10,5"],
+["Cucina","Ricchi toast","Maxi Avocado Toast","scamorza, salmone, avocado, lime, senape, semi di sesamo nero","14,5"],
+["Cucina","Ricchi toast","Maxi Praga Toast","prosciutto di Praga, fontina artigianale, maionese alle erbe","12"],
+["Cucina","Ricchi toast","Maxi Tosco Toast","salame toscano, zucchine grigliate, caciocavallo, carciofini, maionese e crema di peperoncini","13"],
+["Cucina","Ricchi toast","Club Sandwich","pollo alla senape, salsa caesar, cuore di lattuga, pomodoro, cipolla tropea, bacon, scamorza","14"],
+["Cucina","Primi","Lasagna al ragù","","10"],
+["Cucina","Primi","Cannelloni ricotta e spinaci","con ratatouille di verdure e parmigiano","10"],
+["Cucina","Primi","Pici cacio e pepe","","11"],
+["Cucina","Primi","Ravioli spinaci e doppia ricotta","ai 3 pomodori","12,50"],
+["Cucina","Piatti unici","Mix di cereali con legumi","legumi e verdure","10"],
+["Cucina","Piatti unici","Bowl Proteica","misticanza, mix di cereali e legumi, pollo, uovo sodo, tonno, verdure e pomodorini","13"],
+["Cucina","Piatti unici","Bowl Salmone","misticanza, salmone, mix di cereali e legumi, uovo sodo, verdure, pomodorini","15"],
+["Cucina","Piatti unici","Tagliata di pollo","con verdure al salto","13"],
+["Cucina","Piatti unici","Chicke'n'Cheese","cotoletta di pollo con rucola, pomodori e feta","13"],
+["Cucina","Insalate","Piatto Vegetariano","insalatina di verdure, patate alla paprika, verdure al salto, semi oleosi, assaggio di cereale e vellutata","13"],
+["Cucina","Insalate","Insalatona","insalata mista, pomodori, mozzarella, tonno e uovo","12"],
+["Cucina","Insalate","Insalata di pollo allo zenzero","misticanza, cavolo viola e semi oleosi","12"],
+["Cucina","Insalate","Insalata Special","misticanza, salmone affumicato, avocado, finocchi e ratatouille di verdure","16,5"],
+["Cucina","Insalate","Insalata Special Chicken","misticanza, petto di pollo alla senape, avocado, finocchi, ratatouille di verdure, semi oleosi","14"],
+["Cucina","Insalate","Insalata Greca","misticanza, feta, melanzane sott'olio, olive, pomodorini e cetrioli","14"],
+["Cucina","Senza glutine","Crescione senza glutine","pomodoro e mozzarella / spinaci, grana e mozzarella","9,5"],
+["Cucina","Dolci","Tenerina al cioccolato","con panna o crema 5,5","4"],
+["Cucina","Dolci","Caffè Goloso","crema pasticcera, zabaione e cantuccio","3,5"],
+["Cucina","Dolci","Tagliata di frutta","con yogurt greco e semi oleosi","9"],
+["Sera","C*ketti (dalle 17)","Peperoncini piccanti","ripieni di acciughe, 6 pezzi, con pane di San Patrignano","10"],
+["Sera","C*ketti (dalle 17)","Pecorino romagnolo","con noci e confettura, servito con pane di San Patrignano","10"],
+["Sera","C*ketti (dalle 17)","Spianata","con mortadella, pistacchio e olio evo","6"],
+["Sera","C*ketti (dalle 17)","Erbazzone","emiliano o vegetariano","3"],
+["Sera","C*ketti (dalle 17)","Coppa piacentina","con peperoncini ripieni, squacquerone e piada","13"],
+["Sera","C*ketti (dalle 17)","Bortolacci","ravioli piastrati ripieni di squacquerone e rucola, 3 pezzi, serviti con culatta","12"],
+["Sera","C*ketti (dalle 17)","Alette di pollo","speziate, 6 pezzi, con maionese al pepe","8"],
+["Sera","C*ketti (dalle 17)","Per tre! 6 pezzi","crostini di pane nero ai semi tostati (3+3)","12"],
+["Sera","Aperitivo","Apero Box","per 2 persone, dalle 17 alle 21: pane e salame, erbazzone, trancio di pizza, pop-spice-corn, mini patatine e Fonzies","9,90",1],
+["Bar","Spritz","Spritz Aperol","","6,50"],
+["Bar","Spritz","Spritz","Campari, Cynar o Select","7,50"],
+["Bar","Spritz","Spritz Orange","Aperol o Campari e spremuta d'arance bio","8,00",1],
+["Bar","Spritz","Spritz Salentino","Aperol, ginger beer, cannella","8,00"],
+["Bar","Spritz","Spritz Uva","succo d'uva, prosecco, ginger beer (in stagione)","8,00"],
+["Bar","Spritz","BBB Spritz","aperitivo amaricante Di Baldo, prosecco, soda","9,00"],
+["Bar","Classici","Hugo","sciroppo ai fiori di sambuco, prosecco, succo di limone","7,00"],
+["Bar","Classici","Mimosa","spremuta d'arance, prosecco","7,00"],
+["Bar","Classici","Moscow Sbagliato","vodka, spremuta, ginger beer e zenzero","9,00"],
+["Bar","Classici","Negroni Sbagliato","","8,50"],
+["Bar","Specials","Gin Tonic Malfy","Malfy pompelmo, Citadelle, Nordes o Baladin, con tonica premium","10,00"],
+["Bar","Specials","Gin Tonic Gin Mare","Gin Mare o Hendrick's, con tonica premium","12,00"],
+["Bar","Specials","Gin Tonic Dry Di Baldo","gin artigianale Dry Di Baldo, tonica premium","12,00",1],
+["Bar","Specials","Gin Tonic Paracelso","gin artigianale Paracelso Di Baldo","15,00"],
+["Bar","Specials","Vermouth Tonic","vermouth Di Baldo, tonica","15,00",1],
+["Bar","Specials","Pompelmo Tonic","spremuta fresca di pompelmo, gin e tonica","10,00"],
+["Bar","Specials","Caipiroska","maracuja o fragola","10,00"],
+["Bar","Specials","Hemingway Special","rum bianco, maraschino, pompelmo, lime","12,00"],
+["Bar","Birre","Birra Guglielmo 50 cl","bionda artigianale","7,50",1],
+["Bar","Birre","Birra Amleto 50 cl","rossa artigianale","7,50"],
+["Bar","Birre","Birra Cordelia 50 cl","IPA artigianale","7,50"],
+["Bar","Birre","Pop Baladin","American Pale Ale 6%, lattina 33 cl: luppolo, agrumi, beverina","5,50"],
+["Bar","Birre","Alla Ceca Baladin","lager ceca 5,5%, lattina 33 cl: malto d'orzo, amaro, luppolo","5,50"],
+["Bar","Birre","Super Bitter Baladin","Belgian Strong Amber Ale 8%, lattina 33 cl: calore, corpo","6,00"],
+["Bar","Birre","Nazionale Baladin","gluten free, blonde ale 6,5%, bottiglia 33 cl","7,00"],
+["Bar","Birre","Botanic Blonde Baladin","analcolica, bottiglia 33 cl","7,00"],
+["Bar","Birre","Botanic Radler Cedro","radler al cedro 2%, bottiglia 33 cl","6,50"]
+];
+let mMode="quiz",mCat="Tutto",mList=[],mi=0,mScore=0;
+const CATS=["Tutto","Cucina","Sera","Bar","★ Evidenziati"];
+const pool=()=>M.filter(x=>mCat==="Tutto"||(mCat==="★ Evidenziati"?x[5]:x[0]===mCat));
+function makeMenuQ(item){
+  const same=M.filter(x=>x!==item&&x[0]===item[0]);
+  if(item[3]&&Math.random()<.6){
+    const wrong=shuffle(same.filter(x=>x[3]&&x[3]!==item[3])).slice(0,3).map(x=>x[3]);
+    return{q:`Cosa c'è in: ${item[2]}?`,opts:shuffle([item[3],...wrong]),ans:item[3],why:`${item[2]}: ${item[3]}. Prezzo ${item[4]} €.`};
+  }
+  const p=new Set([item[4]]);shuffle(same).forEach(x=>{if(p.size<4)p.add(x[4])});
+  return{q:`Quanto costa: ${item[2]}?`,opts:shuffle([...p].map(v=>v+" €")),ans:item[4]+" €",why:`${item[2]} costa ${item[4]} €${item[3]?". "+item[3]:""}.`};
+}
+function startMenu(){mList=shuffle(pool()).slice(0,12).map(makeMenuQ);mi=0;mScore=0;renderMenu()}
+function renderMenu(){
+  const box=$("#menuBox");
+  if(mMode==="list"){
+    const rows=pool();let sec="";
+    box.innerHTML=`<div class="tbl"><table><tbody>${rows.map(r=>{const h=r[1]!==sec?(sec=r[1],`<tr><th colspan="2">${esc(r[1])}</th></tr>`):"";return h+`<tr><td><b>${r[5]?'<span class="star">★</span> ':""}${esc(r[2])}</b>${r[3]?`<br><span style="color:var(--muted)">${esc(r[3])}</span>`:""}</td><td class="p">${esc(r[4])} €</td></tr>`}).join("")}</tbody></table></div>`;return;
+  }
+  if(mi>=mList.length){box.innerHTML=`<div class="card end"><div class="big">${mScore}/${mList.length}</div><p>${mScore>=mList.length*.8?"Il menu lo sai.":"Passa a Consulta, ripassa e riprova."}</p><button class="btn" id="mAgain">Ricomincia</button></div>`;$("#mAgain").onclick=startMenu;return}
+  const q=mList[mi];
+  box.innerHTML=`<div class="card"><div class="qmeta"><span>Menu</span><span>${mi+1} / ${mList.length}</span></div><p class="q">${esc(q.q)}</p><div class="opts">${q.opts.map(o=>`<button class="opt">${esc(o)}</button>`).join("")}</div><div id="mfb"></div></div>`;
+  box.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+    const ok=b.textContent===q.ans;if(ok)mScore++;
+    box.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.textContent===q.ans)x.classList.add("right")});
+    if(!ok)b.classList.add("wrong");
+    $("#mfb").innerHTML=`<div class="why"><b>${ok?"Giusto":"Non proprio"}</b>${esc(q.why)}</div><div class="row"><span class="score">Punteggio ${mScore}/${mi+1}</span><button class="btn" id="mNext">${mi+1<mList.length?"Avanti":"Risultato"}</button></div>`;
+    $("#mNext").onclick=()=>{mi++;renderMenu()};$("#mNext").focus();
+  });
+}
+function renderMenuChips(){
+  $("#menuCats").innerHTML=CATS.map(c=>`<button class="chip" data-c="${c}" aria-pressed="${c===mCat}">${c}</button>`).join("");
+  document.querySelectorAll("#menuCats .chip").forEach(c=>c.onclick=()=>{mCat=c.dataset.c;renderMenuChips();mMode==="quiz"?startMenu():renderMenu()});
+  document.querySelectorAll("#menuModes .chip").forEach(c=>{c.setAttribute("aria-pressed",c.dataset.mode===mMode);c.onclick=()=>{mMode=c.dataset.mode;renderMenuChips();mMode==="quiz"?startMenu():renderMenu()}});
+}
+
+/* ---------- ABBINAMENTI ---------- */
+const P=[
+["Apero Box","salame, erbazzone, pizza, patatine","Bollicine Brut (Metodo Classico o Prosecco)","Spritz Orange ★ o Birra Pop","Freschezza contro grasso: le bollicine puliscono la bocca da fritti e salumi."],
+["Piada La Tradizionale","crudo, squacquerone, rucola","Lambrusco, rosato o Pignoletto frizzante","Birra Alla Ceca","Quello che nasce insieme va bene insieme: piadina e vini di Romagna ed Emilia."],
+["Bruschetta mortadella / Spianata","salumi emiliani","Lambrusco o bollicine Brut","Birra Guglielmo ★","Salumi e formaggi freschi: bianco fresco, rosato o Lambrusco."],
+["Coppa piacentina","salume, squacquerone, peperoncini","Lambrusco o rosato","Birra Amleto (rossa)","Il frizzante del Lambrusco pulisce il grasso del salume."],
+["Lasagna al ragù","pasta con sugo di carne","Rosso giovane e fresco: Sangiovese di Romagna","Birra Amleto (rossa)","Peso con peso: sugo di carne con un rosso giovane."],
+["Pici cacio e pepe","pasta con formaggio","Bianco fresco o bollicine Brut","Birra Guglielmo ★","La freschezza alleggerisce il formaggio."],
+["Insalata Special / Bowl Salmone","salmone, avocado, verdure","Bianco secco e fresco o bollicine Brut","Gin Tonic Dry Di Baldo ★","Pesce e verdure: bianco secco e fresco."],
+["Tagliata di pollo / Chicke'n'Cheese","carne bianca","Bianco con un po' di corpo o rosato","Birra Guglielmo ★","Carne bianca: niente rosso troppo tannico."],
+["Maxi Tosco Toast / Peperoncini piccanti","piccante","Bianco aromatico o bollicine fresche","Birra Pop (agrumata, beverina)","Con il piccante evita i vini tannici e molto alcolici."],
+["Pecorino romagnolo","formaggio con noci e confettura","Sangiovese di Romagna o Albana","Super Bitter Baladin","Formaggio saporito con un vino di carattere della stessa zona."],
+["Piatto vegetariano / Mix di cereali","verdure, cereali, legumi","Bianco fresco, Pignoletto","Botanic Radler Cedro","Piatti leggeri, vini leggeri."],
+["Tenerina al cioccolato / dolci","dolce","Vino dolce, Moscato o spumante dolce","Caffè Goloso","Il vino deve essere più dolce del cibo, altrimenti sembra amaro."]
+];
+function renderPairs(){$("#pairs").innerHTML=P.map(p=>`<div class="pair"><div class="dish">${esc(p[0])} <small>· ${esc(p[1])}</small></div><div class="w"><span>Vino</span><span>${esc(p[2])}</span></div><div class="w"><span>In menu</span><span>${esc(p[3]).replace("★",'<span class="star">★</span>')}</span></div><div class="w"><span>Perché</span><span style="color:var(--muted)">${esc(p[4])}</span></div></div>`).join("")}
+
+/* ---------- AL BANCO ---------- */
+const ASK=["Cosa ci mangia?","Lo preferisce più fresco o più deciso?","Su che cifra pensava di stare?"];
+const PHR=["Le propongo questo, più leggero, o quest'altro, più deciso.","Se vuole assaggiarlo prima, lo abbiamo anche al calice.","Questo è fresco e fruttato, perfetto con il pesce.","Per l'aperitivo un Brut è la scelta più sicura.","Questo è un Metodo Classico, ha fatto la rifermentazione in bottiglia: è più complesso del Prosecco.","Non lo conosco bene, mi informo subito.","Per quello che mi ha descritto, questo è perfetto, e costa anche meno.","L'ultima volta aveva preso quel bianco: le era piaciuto?"];
+const DOS=["Ascoltare prima di proporre","Parlare con parole semplici","Chiedere il budget con garbo","Proporre due opzioni, non dieci","Offrire il calice","Ammettere quando non sai","Mostrare l'etichetta e aprire davanti al cliente","Portare acqua senza che la chiedano"];
+const DONTS=["\"Questo non è un vino per lei\"","\"Lei non capisce di vino\"","Correggere il cliente davanti agli altri","Inventare una risposta","Insistere sul vino più caro","Parlare male di un altro vino o locale","Dire \"è il migliore\" senza spiegare perché","Servire alcol a un minorenne: nel dubbio chiedi un documento"];
+const HARD=[["\"Non mi piace\"","Non offenderti. Chiedi cosa non va (troppo secco? troppo pesante?) e proponi un'alternativa secondo le regole del locale."],["\"Sa di tappo\"","Annusa tu. Cartone bagnato o cantina umida: cambia la bottiglia senza discutere. Se non sei sicura, chiedi a un collega."],["Il cliente ne sa più di te","Ascolta con piacere e chiedi: \"Lei cosa preferisce?\" Non devi vincere, devi servirlo bene."],["Il cliente non sa cosa vuole","Le 3 domande: cosa mangia, fresco o deciso, budget."],["Il cliente è alticcio","Niente altro alcol. Offri acqua con garbo e avvisa un collega o il titolare."],["Allergeni o solfiti","Mai a memoria: leggi l'etichetta o chiedi."]];
+function copyBtn(t){return `<button class="copy" data-t="${esc(t)}">Copia</button>`}
+function renderBanco(){
+  $("#ask").innerHTML=ASK.map((a,i)=>`<div class="phrase"><b style="font-family:var(--display);font-size:1.3rem;color:var(--accent);width:18px">${i+1}</b><q>${esc(a)}</q></div>`).join("");
+  $("#phrases").innerHTML=PHR.map(p=>`<div class="phrase"><q>${esc(p)}</q>${copyBtn(p)}</div>`).join("");
+  $("#dos").innerHTML=DOS.map(d=>`<li>${esc(d)}</li>`).join("");
+  $("#donts").innerHTML=DONTS.map(d=>`<li>${esc(d)}</li>`).join("");
+  $("#hard").innerHTML=HARD.map(h=>`<tr><td><b>${esc(h[0])}</b></td><td>${esc(h[1])}</td></tr>`).join("");
+  document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>{const t=b.dataset.t;const done=()=>{b.textContent="Copiato";setTimeout(()=>b.textContent="Copia",1500)};try{navigator.clipboard.writeText(t).then(done,()=>{})}catch(e){}});
+}
+
+/* ---------- START ---------- */
+renderPlan();renderModChips();startQuiz();renderMenuChips();startMenu();renderPairs();renderBanco();
+show(location.hash.slice(1)||store.get("fm-tab","piano"));
+</script>
