@@ -306,6 +306,74 @@ create policy "budget della propria casa" on public.budgets
   using (public.is_member(household_id))
   with check (public.is_member(household_id));
 
+-- ---------------------------------------------------------------- risparmio e progetti
+
+create table if not exists public.savings_goals (
+  id           uuid primary key,
+  household_id uuid not null references public.households(id) on delete cascade,
+  name         text not null,
+  emoji        text,
+  target_cents bigint,
+  deadline     date,
+  sort         integer not null default 0,
+  deleted      boolean not null default false,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create table if not exists public.savings_entries (
+  id           uuid primary key,
+  household_id uuid not null references public.households(id) on delete cascade,
+  goal_id      uuid not null,
+  amount_cents bigint not null, -- positivo = messo da parte, negativo = prelevato
+  person       text,
+  date         date not null,
+  note         text,
+  deleted      boolean not null default false,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create table if not exists public.projects (
+  id           uuid primary key,
+  household_id uuid not null references public.households(id) on delete cascade,
+  name         text not null,
+  emoji        text,
+  for_whom     text,
+  paid_by      text,
+  costs        jsonb not null default '[]'::jsonb,
+  done         boolean not null default false,
+  deleted      boolean not null default false,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create index if not exists savings_goals_household_idx on public.savings_goals(household_id);
+create index if not exists savings_entries_household_idx on public.savings_entries(household_id);
+create index if not exists projects_household_idx on public.projects(household_id);
+
+alter table public.savings_goals enable row level security;
+alter table public.savings_entries enable row level security;
+alter table public.projects enable row level security;
+
+drop policy if exists "salvadanai della propria casa" on public.savings_goals;
+create policy "salvadanai della propria casa" on public.savings_goals
+  for all to authenticated
+  using (public.is_member(household_id))
+  with check (public.is_member(household_id));
+
+drop policy if exists "risparmi della propria casa" on public.savings_entries;
+create policy "risparmi della propria casa" on public.savings_entries
+  for all to authenticated
+  using (public.is_member(household_id))
+  with check (public.is_member(household_id));
+
+drop policy if exists "progetti della propria casa" on public.projects;
+create policy "progetti della propria casa" on public.projects
+  for all to authenticated
+  using (public.is_member(household_id))
+  with check (public.is_member(household_id));
+
 -- ---------------------------------------------------------------- tempo reale
 
 -- Aggiornamenti in tempo reale tra i telefoni.
@@ -316,7 +384,7 @@ begin
   if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     return;
   end if;
-  foreach t in array array['shopping_items', 'board_notes', 'dinner_menu', 'rooms', 'repairs', 'money_movements', 'bills', 'budgets'] loop
+  foreach t in array array['shopping_items', 'board_notes', 'dinner_menu', 'rooms', 'repairs', 'money_movements', 'bills', 'budgets', 'savings_goals', 'savings_entries', 'projects'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

@@ -5,6 +5,7 @@ import { addDays, longDate, relDay, todayISO, when } from './dates.js';
 import { prefs } from './store.js';
 import { esc, openSheet, toast } from './ui.js';
 import { dueSoon } from './soldi.js';
+import { projectCostsDue } from './risparmio.js';
 import { catOf, money } from './money.js';
 
 const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/r/day';
@@ -41,7 +42,7 @@ function wireWhen(form) {
   });
 }
 
-export function mountOggi(root, { notes, meals, bills }, { setSubtitle }) {
+export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle }) {
   root.innerHTML = `
     <section id="dinner"></section>
     <section id="due"></section>
@@ -64,12 +65,16 @@ export function mountOggi(root, { notes, meals, bills }, { setSubtitle }) {
 
   function renderDue() {
     const list = dueSoon(bills);
+    const extra = projectCostsDue(projects);
     const t = todayISO();
-    due.innerHTML = list.length
+    due.innerHTML = list.length || extra.length
       ? `<a class="card due-card" href="#soldi/scadenze">
           <span class="dinner-label">💶 Da pagare</span>
           ${list
             .map((b) => `<span class="due-line${b.next_due < t ? ' late' : ''}"><span>${catOf(b.category).emoji} ${esc(b.title)} · ${esc(b.paid_by)}</span><span>${money(b.amount_cents)} · ${b.next_due < t ? 'scaduta' : esc(relDay(b.next_due).toLowerCase())}</span></span>`)
+            .join('')}
+          ${extra
+            .map(({ project: p, cost: c }) => `<span class="due-line${c.due < t ? ' late' : ''}"><span>${esc(p.emoji || '🎓')} ${esc(p.name)}: ${esc(c.text)}</span><span>${c.amount_cents ? `${money(c.amount_cents)} · ` : ''}${c.due < t ? 'scaduto' : esc(relDay(c.due).toLowerCase())}</span></span>`)
             .join('')}
         </a>`
       : '';
@@ -223,6 +228,7 @@ export function mountOggi(root, { notes, meals, bills }, { setSubtitle }) {
   notes.addEventListener('change', render);
   meals.addEventListener('change', renderDinner);
   bills.addEventListener('change', renderDue);
+  projects.addEventListener('change', renderDue);
   render();
   renderDinner();
   renderDue();
@@ -231,5 +237,6 @@ export function mountOggi(root, { notes, meals, bills }, { setSubtitle }) {
     notes.removeEventListener('change', render);
     meals.removeEventListener('change', renderDinner);
     bills.removeEventListener('change', renderDue);
+    projects.removeEventListener('change', renderDue);
   };
 }

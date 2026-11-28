@@ -34,6 +34,7 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 - Ogni spesa registra **chi l'ha pagata**: nel riepilogo si vede quanto ha pagato ognuna e per cosa.
 - **Da pagare** raccoglie rate e scadenze: mutuo, finestre, assicurazione, ma anche gli acquisti a rate (PayPal in 3 rate, Shein, Klarna, Scalapay…). Con "✓ Pagata" la spesa viene registrata e la rata passa al mese dopo.
 - **Rate in corso** (in Movimenti) mostra quanto resta da pagare per ogni acquisto a rate, diviso per persona.
+- **Risparmio**: salvadanai (Vacanza, Per Alis, e quelli che volete) con obiettivo, scadenza e quanto mettere da parte al mese; **progetti e corsi** (patente, corsi vostri, danza, nuoto, musica di Alis…) con i loro costi: quando un costo è pagato finisce nei Movimenti.
 
 I nomi delle due persone sono in `js/money.js` (`PEOPLE`) e devono essere uguali a "Il tuo nome" nelle impostazioni dell'app.
 
@@ -66,6 +67,7 @@ js/casa.js            stanze e riparazioni
 js/soldi.js           sezione Soldi (movimenti, da pagare, riepilogo)
 js/money.js           categorie, importi, saldo tra le persone, scadenze
 js/backup.js          esportazione Excel e copia di sicurezza
+js/risparmio.js       salvadanai e progetti/corsi
 js/dates.js           date in italiano
 js/categories.js      reparti e riconoscimento automatico ("latte" → Latticini)
 js/store.js           salvataggio sul telefono

@@ -8,6 +8,7 @@ import {
   monthShort, nextDue, parseAmount, PEOPLE, remaining, shiftMonth,
 } from './money.js';
 import { prefs, stableId } from './store.js';
+import { mountRisparmio } from './risparmio.js';
 import { esc, openSheet, toast } from './ui.js';
 
 let month = null; // mese guardato (YYYY-MM)
@@ -44,7 +45,8 @@ function catChips(name, cats, value) {
 export function mountSoldi(root, all, { setSubtitle }, sub) {
   const { movements, bills, budgets } = all;
   month ||= monthKey(todayISO());
-  const view = sub === 'scadenze' ? 'bills' : sub === 'riepilogo' ? 'summary' : 'movements';
+  const view = sub === 'scadenze' ? 'bills' : sub === 'riepilogo' ? 'summary' : sub === 'risparmio' ? 'savings' : 'movements';
+  let savingsUnmount = null;
 
   // ---------------------------------------------------------------- utilità
 
@@ -71,9 +73,10 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
   }
 
   const header = () => `
-    <nav class="seg tabs-seg" aria-label="Soldi">
+    <nav class="seg tabs-seg four" aria-label="Soldi">
       <a href="#soldi" class="${view === 'movements' ? 'on' : ''}">Movimenti</a>
       <a href="#soldi/scadenze" class="${view === 'bills' ? 'on' : ''}">Da pagare</a>
+      <a href="#soldi/risparmio" class="${view === 'savings' ? 'on' : ''}">Risparmio</a>
       <a href="#soldi/riepilogo" class="${view === 'summary' ? 'on' : ''}">Riepilogo</a>
     </nav>`;
 
@@ -339,11 +342,11 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
     budgetWarning(mov);
   }
 
-  function editBill(id) {
+  function editBill(id, preset = {}) {
     const existing = id ? bills.get(id) : null;
     const s = existing
       ? { ...existing, amount: amountInput(existing.amount_cents), total: existing.installments_total || '', paid: existing.installments_paid || 0 }
-      : { title: '', category: 'rate_acquisti', amount: '', paid_by: me(), frequency: 'monthly', next_due: todayISO(), total: '', paid: 0, note: '' };
+      : { title: '', category: 'rate_acquisti', amount: '', paid_by: me(), frequency: 'monthly', next_due: todayISO(), total: '', paid: 0, note: '', ...preset };
 
     openSheet({
       title: existing ? 'Modifica scadenza' : 'Nuova rata o scadenza',
@@ -602,6 +605,12 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
   }
 
   function render() {
+    if (view === 'savings') {
+      if (savingsUnmount) return; // il Risparmio si aggiorna da solo
+      root.innerHTML = `${header()}<div id="savings"></div>`;
+      savingsUnmount = mountRisparmio(root.querySelector('#savings'), all, { setSubtitle, newBill: (preset) => editBill(null, preset) });
+      return;
+    }
     if (view === 'bills') renderBills();
     else if (view === 'summary') renderSummary();
     else renderMovements();
@@ -612,6 +621,7 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
   for (const c of [movements, bills, budgets]) c.addEventListener('change', render);
   render();
   return () => {
+    savingsUnmount?.();
     root.removeEventListener('click', onClick);
     root.removeEventListener('change', onChange);
     for (const c of [movements, bills, budgets]) c.removeEventListener('change', render);

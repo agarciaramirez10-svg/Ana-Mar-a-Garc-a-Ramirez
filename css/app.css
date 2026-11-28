@@ -609,6 +609,37 @@ button { cursor: pointer; }
 .due-line > span:last-child { white-space: nowrap; color: var(--muted); }
 .due-line.late > span:last-child { color: var(--danger); font-weight: 600; }
 
+/* ---- risparmio ---- */
+
+.tabs-seg.four > a { font-size: 14px; padding: 8px 2px; }
+.section-head { margin-top: 18px; }
+.section-head .section-label { margin: 0; }
+.goals { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.goal { display: flex; flex-direction: column; gap: 6px; }
+.goal-body { display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; text-align: left; width: 100%; }
+.goal-emoji { font-size: 34px; flex: none; }
+.goal-amount b { font-size: 20px; }
+.goal .progress { margin-top: 2px; height: 8px; }
+.goal-hint { display: block; }
+.goal .pay-btn { margin: 4px 0 0; height: 42px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.history { margin-top: 4px; }
+.hist { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 14px; min-height: 46px; }
+.hist + .hist { border-top: 1px solid var(--line); }
+.done-project { opacity: 0.6; }
+.projects .progress { max-width: 220px; }
+
+.costs li { align-items: flex-start; padding: 4px 0; }
+.cost-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-top: 10px; }
+.cost-fields { display: flex; gap: 6px; padding-bottom: 6px; }
+.cost-fields input {
+  height: 38px; min-width: 0; padding: 0 8px;
+  border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 15px;
+}
+.cost-amount { flex: 1; }
+.cost-date { flex: 1.3; }
+.costs li.done .cost-main { padding-bottom: 10px; }
+.checklist li.done .paid-note { text-decoration: none; display: inline-block; }
+
 /* ---- barra delle schede ---- */
 
 .tabbar {

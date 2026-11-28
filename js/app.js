@@ -32,6 +32,15 @@ const collections = {
   budgets: new Collection('budgets', 'budgets', [
     'id', 'household_id', 'category', 'amount_cents', 'deleted', 'created_at', 'updated_at',
   ]),
+  goals: new Collection('goals', 'savings_goals', [
+    'id', 'household_id', 'name', 'emoji', 'target_cents', 'deadline', 'sort', 'deleted', 'created_at', 'updated_at',
+  ]),
+  savings: new Collection('savings', 'savings_entries', [
+    'id', 'household_id', 'goal_id', 'amount_cents', 'person', 'date', 'note', 'deleted', 'created_at', 'updated_at',
+  ]),
+  projects: new Collection('projects', 'projects', [
+    'id', 'household_id', 'name', 'emoji', 'for_whom', 'paid_by', 'costs', 'done', 'deleted', 'created_at', 'updated_at',
+  ]),
 };
 
 const ICONS = {
@@ -46,7 +55,7 @@ const TABS = [
   { id: 'oggi', label: 'Oggi', mount: (el) => mountOggi(el, collections, { setSubtitle }) },
   { id: 'spesa', label: 'Spesa', mount: mountSpesaTab },
   { id: 'casa', label: 'Casa', mount: (el, sub) => mountCasa(el, { rooms: collections.rooms, repairs: collections.repairs, shopping: collections.shopping }, { setSubtitle, setTitle }, sub) },
-  { id: 'soldi', label: 'Soldi', mount: (el, sub) => mountSoldi(el, { movements: collections.movements, bills: collections.bills, budgets: collections.budgets, everything: collections }, { setSubtitle }, sub) },
+  { id: 'soldi', label: 'Soldi', mount: (el, sub) => mountSoldi(el, { movements: collections.movements, bills: collections.bills, budgets: collections.budgets, goals: collections.goals, savings: collections.savings, projects: collections.projects, everything: collections }, { setSubtitle }, sub) },
 ];
 
 const view = document.getElementById('view');
