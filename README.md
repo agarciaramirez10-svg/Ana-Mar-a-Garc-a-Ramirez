@@ -12,7 +12,7 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 | 🛒 Spesa | ✅ Lista per reparto, quantità ("2 latte"), note, prodotti abituali, suggerimenti, "nel carrello", invio della lista |
 | 🍽️ Cene | ✅ Menu della settimana (nella scheda Spesa), con ingredienti che vanno nella lista in un tocco |
 | 🏠 Casa | ✅ Riparazioni per stanza, con cose da fare e cose da comprare (che vanno nella spesa in un tocco); stanze modificabili |
-| 💶 Soldi | ✅ Movimenti (chi ha pagato cosa), chi deve quanto a chi, rate e scadenze con rate pagate/rimanenti, riepilogo per categoria e per anno, budget con avvisi, esportazione Excel, copia di sicurezza e ripristino |
+| 💶 Soldi | ✅ Movimenti (chi ha pagato cosa), rate in corso (PayPal, Shein, Klarna…), scadenze con rate pagate/rimanenti, riepilogo per categoria e per anno, budget con avvisi, esportazione Excel, copia di sicurezza e ripristino |
 
 ## Come funziona la condivisione
 
@@ -29,15 +29,11 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 5. Pubblica la nuova versione (vedi sotto). Nell'app tocca l'icona 👤 in alto a destra, crea l'account e poi **Crea la casa**. Comparirà un codice di 6 caratteri.
 6. Sull'altro iPhone: apri l'app, crea l'account, scegli **Hai un codice?** e inserisci il codice.
 
-## Soldi: come si calcola "chi deve a chi"
+## Soldi
 
-Ogni spesa ha due informazioni: **chi l'ha pagata** e **di chi è**.
-
-- **Di casa (a metà)**: vale per metà a testa. Se la paga Ana, Yaney le deve metà, e viceversa.
-- **Solo Ana / Solo Yaney**: è tutta a carico di quella persona. Se la paga lei stessa è una spesa personale e non crea debiti.
-- **Rimborso**: quando una restituisce soldi all'altra, il saldo torna in pari.
-
-Così, anche se una paga il nido, il mutuo e le cose di Alis e l'altra la spesa e le bollette, l'app mostra se alla fine i conti tornano.
+- Ogni spesa registra **chi l'ha pagata**: nel riepilogo si vede quanto ha pagato ognuna e per cosa.
+- **Da pagare** raccoglie rate e scadenze: mutuo, finestre, assicurazione, ma anche gli acquisti a rate (PayPal in 3 rate, Shein, Klarna, Scalapay…). Con "✓ Pagata" la spesa viene registrata e la rata passa al mese dopo.
+- **Rate in corso** (in Movimenti) mostra quanto resta da pagare per ogni acquisto a rate, diviso per persona.
 
 I nomi delle due persone sono in `js/money.js` (`PEOPLE`) e devono essere uguali a "Il tuo nome" nelle impostazioni dell'app.
 

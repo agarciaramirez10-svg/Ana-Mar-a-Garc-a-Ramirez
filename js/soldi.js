@@ -5,7 +5,7 @@ import { backupIsOld, exportBackup, exportMovementsCSV, importBackup } from './b
 import { addDays, capitalize, fromISO, longDate, relDay, todayISO } from './dates.js';
 import {
   amountInput, billStatus, catOf, EXPENSE_CATEGORIES, FREQUENCIES, INCOME_CATEGORIES, money, monthKey, monthLabel,
-  monthShort, nextDue, parseAmount, PEOPLE, remaining, shiftMonth, whoOwes,
+  monthShort, nextDue, parseAmount, PEOPLE, remaining, shiftMonth,
 } from './money.js';
 import { prefs, stableId } from './store.js';
 import { esc, openSheet, toast } from './ui.js';
@@ -14,9 +14,18 @@ let month = null; // mese guardato (YYYY-MM)
 let summaryMode = 'month';
 let showFinished = false;
 
+// Scorciatoie per creare in fretta le rate più comuni.
+const QUICK_BILLS = [
+  { label: 'PayPal in 3 rate', set: { title: 'PayPal ', category: 'rate_acquisti', frequency: 'monthly', total: '3', paid: '1' } },
+  { label: 'Klarna', set: { title: 'Klarna ', category: 'rate_acquisti', frequency: 'monthly', total: '3', paid: '1' } },
+  { label: 'Scalapay', set: { title: 'Scalapay ', category: 'rate_acquisti', frequency: 'monthly', total: '3', paid: '1' } },
+  { label: 'Shein', set: { title: 'Shein ', category: 'rate_acquisti', frequency: 'monthly', total: '4', paid: '1' } },
+  { label: 'Mutuo', set: { title: 'Mutuo', category: 'mutuo', frequency: 'monthly', total: '', paid: '0' } },
+  { label: 'Rata finestre', set: { title: 'Rata finestre', category: 'finestre', frequency: 'monthly' } },
+  { label: 'Assicurazione', set: { title: 'Assicurazione', category: 'assicurazione', frequency: 'yearly', total: '', paid: '0' } },
+];
+
 const me = () => (PEOPLE.includes(prefs.displayName) ? prefs.displayName : PEOPLE[0]);
-const other = (p) => PEOPLE.find((x) => x !== p) || p;
-const splitLabel = (s) => (s === 'half' ? 'a metà' : `solo ${s}`);
 const SHORT_DATE = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
 const shortDate = (iso) => SHORT_DATE.format(fromISO(iso));
 
@@ -77,33 +86,46 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
 
   // ---------------------------------------------------------------- movimenti
 
-  function oweCard() {
-    const o = whoOwes(allMov());
+  /** Acquisti a rate ancora da finire (PayPal, Shein, Klarna…), per persona. */
+  function debtsCard() {
+    const plans = bills.all().filter((b) => b.active && b.installments_total);
+    if (!plans.length) {
+      return `
+        <section class="card debts">
+          <h3 class="section-label">Rate in corso</h3>
+          <p class="hint">Nessun acquisto a rate da finire. Aggiungi le rate di PayPal, Shein, Klarna… in <a href="#soldi/scadenze">Da pagare</a>.</p>
+        </section>`;
+    }
+    const total = plans.reduce((s, b) => s + remaining(b).cents, 0);
     return `
-      <section class="card owe">
-        <h3 class="section-label">Chi deve a chi</h3>
-        ${o
-          ? `<p class="owe-line"><b>${esc(o.from)}</b> deve <b class="owe-amount">${money(o.amount)}</b> a <b>${esc(o.to)}</b></p>
-             <button type="button" class="btn" data-action="settle">Registra il rimborso</button>`
-          : '<p class="owe-line">Siete pari ✓</p>'}
-        <p class="hint">Calcolato su tutte le spese: quelle "a metà" pesano per metà a testa, quelle "solo di…" tutte su una persona.</p>
-      </section>`;
+      <a class="card debts" href="#soldi/scadenze">
+        <h3 class="section-label">Rate in corso · restano ${money(total)}</h3>
+        ${PEOPLE.map((p) => {
+          const mine = plans.filter((b) => b.paid_by === p);
+          if (!mine.length) return '';
+          const tot = mine.reduce((s, b) => s + remaining(b).cents, 0);
+          return `<div class="debt-person"><b>${esc(p)} · ${money(tot)}</b>${mine
+            .map((b) => {
+              const r = remaining(b);
+              return `<span class="due-line"><span>${catOf(b.category).emoji} ${esc(b.title)}</span><span>${r.left} ${r.left === 1 ? 'rata' : 'rate'} · ${money(r.cents)}</span></span>`;
+            })
+            .join('')}</div>`;
+        }).join('')}
+      </a>`;
   }
 
   function movementRow(m) {
     const c = catOf(m.category);
-    const title = m.kind === 'transfer' ? `${m.paid_by} → ${m.to_person}` : m.description || c.label;
+    const title = m.description || c.label;
     const meta =
-      m.kind === 'transfer'
-        ? 'Rimborso'
-        : m.kind === 'income'
-          ? [c.label, m.paid_by].filter(Boolean).join(' · ')
-          : [m.description ? c.label : '', `pagato da ${m.paid_by}`, splitLabel(m.split)].filter(Boolean).join(' · ');
-    const sign = m.kind === 'expense' ? '−' : m.kind === 'income' ? '+' : '';
+      m.kind === 'income'
+        ? [m.description ? c.label : '', m.paid_by].filter(Boolean).join(' · ')
+        : [m.description ? c.label : '', `pagato da ${m.paid_by}`].filter(Boolean).join(' · ');
+    const sign = m.kind === 'expense' ? '−' : '+';
     return `
       <li class="mov" data-id="${esc(m.id)}">
         <button type="button" class="mov-body" data-action="edit-mov">
-          <span class="mov-emoji" aria-hidden="true">${m.kind === 'transfer' ? '🔁' : c.emoji}</span>
+          <span class="mov-emoji" aria-hidden="true">${c.emoji}</span>
           <span class="mov-main"><span class="item-name">${esc(title)}</span><span class="item-meta">${esc(meta)}</span></span>
           <span class="mov-amount ${m.kind}">${sign}${money(m.amount_cents)}</span>
         </button>
@@ -128,7 +150,7 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
         <div class="stat"><span>Differenza</span><b>${money(inc - out)}</b></div>
       </section>
       <p class="paid-by">${paidBy.map(([p, c]) => `${esc(p)} ha pagato <b>${money(c)}</b>`).join(' · ')}</p>
-      ${oweCard()}
+      ${debtsCard()}
       <button type="button" class="btn primary wide" data-action="add-mov">+ Aggiungi spesa o entrata</button>`;
 
     if (!list.length) {
@@ -145,7 +167,7 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
     const existing = id ? movements.get(id) : null;
     const s = existing
       ? { ...existing, amount: amountInput(existing.amount_cents) }
-      : { kind: 'expense', category: 'spesa', description: '', date: todayISO(), paid_by: me(), split: 'half', to_person: other(me()), amount: '', ...preset };
+      : { kind: 'expense', category: 'spesa', description: '', date: todayISO(), paid_by: me(), amount: '', ...preset };
     let payerTouched = Boolean(existing || preset.paid_by);
 
     openSheet({
@@ -153,21 +175,17 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
       render(body, close) {
         function draw() {
           const cats = s.kind === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-          if (s.kind !== 'transfer' && !cats.some((c) => c.id === s.category)) s.category = cats[0].id;
-          const payerLabel = s.kind === 'income' ? 'Chi ha ricevuto' : s.kind === 'transfer' ? 'Chi restituisce' : 'Chi ha pagato';
+          if (!cats.some((c) => c.id === s.category)) s.category = cats[0].id;
+          const payerLabel = s.kind === 'income' ? 'Chi ha ricevuto' : 'Chi ha pagato';
           body.innerHTML = `
             <form class="form" id="mov-form">
-              ${segButtons('kind', [['expense', 'Uscita'], ['income', 'Entrata'], ['transfer', 'Rimborso']], s.kind)}
+              ${segButtons('kind', [['expense', 'Uscita'], ['income', 'Entrata']], s.kind)}
               <label class="field"><span>Importo</span>
                 <input name="amount" class="amount-input" inputmode="decimal" placeholder="0,00 €" value="${esc(s.amount)}" required /></label>
-              ${s.kind !== 'transfer' ? `<fieldset class="field"><legend>Categoria</legend>${catChips('category', cats, s.category)}</fieldset>` : ''}
-              ${s.kind !== 'transfer' ? `<label class="field"><span>Descrizione</span>
-                <input name="description" value="${esc(s.description || '')}" placeholder="${s.kind === 'income' ? 'es. stipendio novembre' : 'es. Esselunga, bolletta luce…'}" autocapitalize="sentences" /></label>` : ''}
+              <fieldset class="field"><legend>Categoria</legend>${catChips('category', cats, s.category)}</fieldset>
+              <label class="field"><span>Descrizione</span>
+                <input name="description" value="${esc(s.description || '')}" placeholder="${s.kind === 'income' ? 'es. stipendio novembre' : 'es. Esselunga, bolletta luce…'}" autocapitalize="sentences" /></label>
               <div class="field"><span>${payerLabel}</span>${segButtons('paid_by', PEOPLE.map((p) => [p, p]), s.paid_by)}</div>
-              ${s.kind === 'expense' ? `<div class="field"><span>Di chi è la spesa</span>
-                ${segButtons('split', [['half', 'Di casa (a metà)'], ...PEOPLE.map((p) => [p, `Solo ${p}`])], s.split)}
-                <small>${s.split === 'half' ? `Conta per metà a testa: ${esc(other(s.paid_by))} ne deve metà a ${esc(s.paid_by)}.` : s.split === s.paid_by ? `Spesa personale di ${esc(s.paid_by)}: non crea debiti.` : `${esc(s.split)} deve tutto a ${esc(s.paid_by)}.`}</small></div>` : ''}
-              ${s.kind === 'transfer' ? `<p class="hint">${esc(s.paid_by)} restituisce soldi a <b>${esc(other(s.paid_by))}</b>.</p>` : ''}
               <label class="field"><span>Data</span><input type="date" name="date" value="${esc(s.date)}" required /></label>
               <p class="form-error" id="mov-error" hidden></p>
               <div class="form-actions">
@@ -186,15 +204,11 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
             else if (name === 'category') {
               s.category = value;
               const last = !existing && s.kind === 'expense' ? lastFor(value) : null;
-              if (last) {
-                if (!payerTouched) s.paid_by = last.paid_by;
-                s.split = last.split;
-              }
+              if (last && !payerTouched) s.paid_by = last.paid_by;
             } else if (name === 'paid_by') {
               s.paid_by = value;
               payerTouched = true;
-            } else if (name === 'split') s.split = value;
-            else return;
+            } else return;
             draw();
           });
           f.addEventListener('submit', (e) => {
@@ -210,19 +224,19 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
               ...(existing ? { id: existing.id } : {}),
               kind: s.kind,
               amount_cents: cents,
-              category: s.kind === 'transfer' ? 'rimborso' : s.category,
-              description: s.kind === 'transfer' ? null : (s.description || '').trim() || null,
+              category: s.category,
+              description: (s.description || '').trim() || null,
               date: s.date || todayISO(),
               paid_by: s.paid_by,
-              split: s.kind === 'expense' ? s.split : null,
-              to_person: s.kind === 'transfer' ? other(s.paid_by) : null,
+              split: null,
+              to_person: null,
               bill_id: existing?.bill_id || null,
               created_by: existing?.created_by || prefs.displayName || null,
             });
             close();
             if (!existing) {
               month = monthKey(row.date);
-              toast(s.kind === 'income' ? `Entrata di ${money(cents)} registrata` : s.kind === 'transfer' ? `Rimborso di ${money(cents)} registrato` : `Spesa di ${money(cents)} registrata`);
+              toast(`${s.kind === 'income' ? 'Entrata' : 'Spesa'} di ${money(cents)} registrata`);
             }
             budgetWarning(row);
             render();
@@ -307,7 +321,7 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
       description: b.installments_total ? `${b.title} (rata ${n} di ${b.installments_total})` : b.title,
       date: todayISO(),
       paid_by: b.paid_by,
-      split: b.split || 'half',
+      split: null,
       to_person: null,
       bill_id: b.id,
       created_by: prefs.displayName || null,
@@ -329,7 +343,7 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
     const existing = id ? bills.get(id) : null;
     const s = existing
       ? { ...existing, amount: amountInput(existing.amount_cents), total: existing.installments_total || '', paid: existing.installments_paid || 0 }
-      : { title: '', category: 'mutuo', amount: '', paid_by: me(), split: 'half', frequency: 'monthly', next_due: todayISO(), total: '', paid: 0, note: '' };
+      : { title: '', category: 'rate_acquisti', amount: '', paid_by: me(), frequency: 'monthly', next_due: todayISO(), total: '', paid: 0, note: '' };
 
     openSheet({
       title: existing ? 'Modifica scadenza' : 'Nuova rata o scadenza',
@@ -337,13 +351,13 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
         function draw() {
           body.innerHTML = `
             <form class="form" id="bill-form">
+              ${existing ? '' : `<div><h3 class="section-label">Scorciatoie</h3><div class="chips wrap">${QUICK_BILLS.map((q, i) => `<button type="button" class="chip" data-quick="${i}">${esc(q.label)}</button>`).join('')}</div></div>`}
               <label class="field"><span>Nome</span>
-                <input name="title" value="${esc(s.title)}" placeholder="es. Rata finestre, Mutuo, Nido Alis" autocapitalize="sentences" required /></label>
+                <input name="title" value="${esc(s.title)}" placeholder="es. PayPal giacca, Shein, Rata finestre" autocapitalize="sentences" required /></label>
               <label class="field"><span>Importo di ogni pagamento</span>
                 <input name="amount" class="amount-input" inputmode="decimal" placeholder="0,00 €" value="${esc(s.amount)}" required /></label>
               <fieldset class="field"><legend>Categoria</legend>${catChips('category', EXPENSE_CATEGORIES, s.category)}</fieldset>
               <div class="field"><span>Chi la paga</span>${segButtons('paid_by', PEOPLE.map((p) => [p, p]), s.paid_by)}</div>
-              <div class="field"><span>Di chi è la spesa</span>${segButtons('split', [['half', 'Di casa (a metà)'], ...PEOPLE.map((p) => [p, `Solo ${p}`])], s.split)}</div>
               <label class="field"><span>Ogni quanto</span>
                 <select name="frequency" class="select">${FREQUENCIES.map((f) => `<option value="${f.id}" ${f.id === s.frequency ? 'selected' : ''}>${f.label}</option>`).join('')}</select></label>
               <label class="field"><span>Prossima scadenza</span><input type="date" name="next_due" value="${esc(s.next_due)}" required /></label>
@@ -359,6 +373,13 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
               </div>
             </form>`;
           const f = body.querySelector('#bill-form');
+          f.addEventListener('click', (e) => {
+            const q = e.target.closest('[data-quick]');
+            if (!q) return;
+            Object.assign(s, QUICK_BILLS[Number(q.dataset.quick)].set);
+            draw();
+            f.querySelector(s.amount ? '[name=next_due]' : '[name=amount]').focus();
+          });
           f.addEventListener('input', (e) => {
             if (e.target.name && e.target.type !== 'radio') s[e.target.name] = e.target.value;
           });
@@ -384,7 +405,7 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
               category: s.category,
               amount_cents: cents,
               paid_by: s.paid_by,
-              split: s.split,
+              split: null,
               frequency: s.frequency,
               next_due: s.next_due || todayISO(),
               installments_total: total,
@@ -531,12 +552,6 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
 
   // ---------------------------------------------------------------- eventi
 
-  function settle() {
-    const o = whoOwes(allMov());
-    if (!o) return;
-    editMovement(null, { kind: 'transfer', paid_by: o.from, to_person: o.to, amount: amountInput(o.amount), date: todayISO() });
-  }
-
   async function onClick(e) {
     const b = e.target.closest('[data-action]');
     if (!b || b.tagName === 'INPUT') return;
@@ -551,7 +566,6 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
       }
       case 'add-mov': editMovement(null); break;
       case 'edit-mov': editMovement(id); break;
-      case 'settle': settle(); break;
       case 'add-bill': editBill(null); break;
       case 'edit-bill': editBill(id); break;
       case 'pay': payBill(id); break;

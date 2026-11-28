@@ -1,7 +1,7 @@
 // Esportazioni: movimenti in formato Excel (CSV) e copia di sicurezza completa
 // di tutti i dati dell'app, che si può anche ripristinare.
 
-import { catOf, PEOPLE } from './money.js';
+import { catOf } from './money.js';
 import { todayISO } from './dates.js';
 import { prefs, savePrefs } from './store.js';
 import { toast } from './ui.js';
@@ -31,15 +31,14 @@ const csvCell = (v) => {
   return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-const KIND = { expense: 'Uscita', income: 'Entrata', transfer: 'Rimborso' };
+const KIND = { expense: 'Uscita', income: 'Entrata' };
 
 /** CSV con ";" e virgola decimale: Excel e Numbers in italiano lo aprono direttamente. */
 export async function exportMovementsCSV(movements, label) {
-  const rows = [['Data', 'Tipo', 'Categoria', 'Descrizione', 'Importo (€)', 'Pagato da', 'Di chi è / a chi', 'Registrato da']];
+  const rows = [['Data', 'Tipo', 'Categoria', 'Descrizione', 'Importo (€)', 'Pagato da', 'Registrato da']];
   const sorted = [...movements].sort((a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at));
   for (const m of sorted) {
     const sign = m.kind === 'expense' ? -1 : 1;
-    const whose = m.kind === 'transfer' ? m.to_person : m.kind === 'expense' ? (m.split === 'half' ? `A metà (${PEOPLE.join(' e ')})` : m.split) : '';
     rows.push([
       m.date.split('-').reverse().join('/'),
       KIND[m.kind] || m.kind,
@@ -47,7 +46,6 @@ export async function exportMovementsCSV(movements, label) {
       m.description || '',
       ((sign * m.amount_cents) / 100).toFixed(2).replace('.', ','),
       m.paid_by || '',
-      whose || '',
       m.created_by || '',
     ]);
   }

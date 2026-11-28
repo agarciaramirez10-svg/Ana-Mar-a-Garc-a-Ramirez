@@ -12,9 +12,10 @@ export const EXPENSE_CATEGORIES = [
   { id: 'spesa', label: 'Spesa alimentare', emoji: '🛒' },
   { id: 'finestre', label: 'Rate finestre', emoji: '🪟' },
   { id: 'assicurazione', label: 'Rate assicurazione', emoji: '🛡️' },
+  { id: 'rate_acquisti', label: 'Acquisti a rate', emoji: '💳' },
   { id: 'trasporti', label: 'Trasporti', emoji: '🚗' },
   { id: 'salute', label: 'Salute', emoji: '💊' },
-  { id: 'scuola_alis', label: 'Scuola e nido Alis', emoji: '🎒' },
+  { id: 'scuola_alis', label: 'Scuola Alis', emoji: '🎒' },
   { id: 'musica_alis', label: 'Musica Alis', emoji: '🎵' },
   { id: 'alis', label: 'Altro per Alis', emoji: '🧸' },
   { id: 'svago', label: 'Svago e uscite', emoji: '🎉' },
@@ -30,7 +31,7 @@ export const INCOME_CATEGORIES = [
 ];
 
 export const CATEGORY = Object.fromEntries(
-  [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES, { id: 'rimborso', label: 'Rimborso', emoji: '🔁' }].map((c) => [c.id, c]),
+  [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES].map((c) => [c.id, c]),
 );
 
 export const catOf = (id) => CATEGORY[id] || CATEGORY.altro;
@@ -88,42 +89,6 @@ export function addMonths(iso, n) {
 }
 
 export const shiftMonth = (key, n) => monthKey(addMonths(`${key}-01`, n));
-
-// ---------------------------------------------------------------- saldo tra le persone
-
-/**
- * Per ogni persona: quanto ha pagato per la casa meno quanto le spettava.
- * Positivo = deve ricevere, negativo = deve dare.
- * - uscita "a metà": chi paga anticipa anche la parte dell'altra
- * - uscita "solo di X": è tutta a carico di X
- * - rimborso da X a Y: X restituisce soldi a Y
- */
-export function balances(movements) {
-  const net = Object.fromEntries(PEOPLE.map((p) => [p, 0]));
-  for (const m of movements) {
-    const amt = m.amount_cents || 0;
-    if (m.kind === 'expense') {
-      if (!(m.paid_by in net)) continue;
-      net[m.paid_by] += amt;
-      if (m.split === 'half') for (const p of PEOPLE) net[p] -= amt / PEOPLE.length;
-      else if (m.split in net) net[m.split] -= amt;
-      else net[m.paid_by] -= amt; // persona sconosciuta: nessun debito
-    } else if (m.kind === 'transfer') {
-      if (m.paid_by in net) net[m.paid_by] += amt;
-      if (m.to_person in net) net[m.to_person] -= amt;
-    }
-  }
-  return net;
-}
-
-/** { from, to, amount } oppure null se siete pari (meno di 1 centesimo). */
-export function whoOwes(movements) {
-  const net = balances(movements);
-  const [a, b] = PEOPLE;
-  const n = Math.round(net[a]);
-  if (Math.abs(n) < 1) return null;
-  return n > 0 ? { from: b, to: a, amount: n } : { from: a, to: b, amount: -n };
-}
 
 // ---------------------------------------------------------------- scadenze
 
