@@ -393,3 +393,14 @@ begin
     end if;
   end loop;
 end $$;
+
+-- ---------------------------------------------------------------- permessi
+
+-- Accesso alle tabelle per chi ha fatto l'accesso (le regole RLS sopra
+-- decidono poi quali righe può vedere). Serve anche se nel creare il progetto
+-- non è stata spuntata "Grant API access to new tables automatically".
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on function public.is_member(uuid) to authenticated;
+grant execute on function public.create_household(text, text) to authenticated;
+grant execute on function public.join_household(text, text) to authenticated;
