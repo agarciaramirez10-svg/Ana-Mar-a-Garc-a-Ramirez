@@ -99,6 +99,7 @@ td.p{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;paddi
 <nav><div class="tabs" role="tablist">
   <button role="tab" data-tab="piano" aria-selected="true">Piano</button>
   <button role="tab" data-tab="quiz" aria-selected="false">Quiz vino</button>
+  <button role="tab" data-tab="carta" aria-selected="false">Carta vini</button>
   <button role="tab" data-tab="menu" aria-selected="false">Menu FM</button>
   <button role="tab" data-tab="abbina" aria-selected="false">Abbinamenti</button>
   <button role="tab" data-tab="banco" aria-selected="false">Al banco</button>
@@ -115,9 +116,18 @@ td.p{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;paddi
 <!-- QUIZ VINO -->
 <section id="quiz" hidden>
   <h2>Quiz vino</h2>
-  <p class="lead">Domande prese dai 9 moduli. Scegli un modulo o fai il ripasso misto.</p>
+  <p class="lead">Domande prese dai 9 moduli e dalla carta dei vini di FM. Scegli un modulo, la Carta FM o il ripasso misto.</p>
   <div class="chips" id="modChips"></div>
   <div id="quizBox"></div>
+</section>
+
+<!-- CARTA VINI -->
+<section id="carta" hidden>
+  <h2>Carta dei vini FM</h2>
+  <p class="lead">I 18 vini della carta Pienissimo: uva, zona, prezzo e una frase semplice da dire al cliente. Calice da 125 ml.</p>
+  <div class="chips" id="wineCats"></div>
+  <div id="wines"></div>
+  <div class="note"><b>Da chiedere a Lisa e Fabrizio:</b> per Franciacorta Ca' del Faro, Sangiovese Il Teatro Atto II e Rubicone Bianco Aulente la carta non ha la descrizione. In carta non c'è nemmeno un vino dolce da dessert.</div>
 </section>
 
 <!-- MENU -->
@@ -135,8 +145,7 @@ td.p{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;paddi
 <!-- ABBINAMENTI -->
 <section id="abbina" hidden>
   <h2>Abbinamenti FM</h2>
-  <p class="lead">Le regole del modulo 8 applicate ai piatti del menu. Per ogni piatto: lo stile di vino da cercare in carta e un'alternativa già presente nel menu bevande.</p>
-  <div class="note"><b>Da completare:</b> la carta dei vini è nel QR code e non l'ho ancora vista. Quando me la mandi, al posto dello stile scrivo il nome del vino preciso.</div>
+  <p class="lead">Le regole del modulo 8 applicate ai piatti del menu, con i vini della carta FM. Per ogni piatto: un calice, una bottiglia o un'alternativa al bar, e il perché.</p>
   <div id="pairs"></div>
 </section>
 
@@ -172,7 +181,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
 /* ---------- TABS ---------- */
-const tabs=["piano","quiz","menu","abbina","banco"];
+const tabs=["piano","quiz","carta","menu","abbina","banco"];
 function show(t){if(!tabs.includes(t))t="piano";tabs.forEach(x=>{$("#"+x).hidden=x!==t});document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));store.set("fm-tab",t)}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{show(b.dataset.tab);history.replaceState(null,"","#"+b.dataset.tab)});
 window.addEventListener("hashchange",()=>show(location.hash.slice(1)));
@@ -181,9 +190,9 @@ window.addEventListener("hashchange",()=>show(location.hash.slice(1)));
 const PLAN=[
  {w:"Settimana 1",d:"1-7 dicembre",t:[["m1","Modulo 1 · Le basi","Famiglie del vino, etichetta, parole chiave"],["m2","Modulo 2 · Dall'uva al vino","Fermentazione, bucce, acciaio e barrique"],["q12","Quiz moduli 1 e 2",""]]},
  {w:"Settimana 2",d:"8-14 dicembre",t:[["m3","Modulo 3 · I vitigni","Autoctoni, internazionali, cuvée"],["m4","Modulo 4 · Le bollicine","Metodo Classico, Charmat, ancestrale"],["q34","Quiz moduli 3 e 4",""],["men1","Menu: piatti del giorno","Fai il quiz Menu sulla categoria Cucina"]]},
- {w:"Settimana 3",d:"15-21 dicembre",t:[["m5","Modulo 5 · Champagne, Franciacorta, dosaggi","Brut, Extra Dry e la trappola"],["m6","Modulo 6 · Denominazioni e zone","DOCG, DOC, IGT, l'Emilia-Romagna"],["q56","Quiz moduli 5 e 6",""],["men2","Menu: la sera e i C*ketti","Quiz Menu sulla categoria Sera"]]},
- {w:"Settimana 4",d:"22-28 dicembre",t:[["m7","Modulo 7 · Degustare, servire, conservare","Vista, naso, bocca. Temperature"],["m8","Modulo 8 · Abbinamenti","Le 4 regole e le 3 domande"],["m9","Modulo 9 · Davanti al cliente","Cosa dire e cosa non dire mai"],["q789","Quiz moduli 7, 8 e 9",""],["men3","Menu: cocktail e birre","Quiz Menu sulla categoria Bar, con le voci ★"]]},
- {w:"Ripasso finale",d:"29-31 dicembre",t:[["rip","Ripasso misto","Quiz vino su tutti i moduli: obiettivo 80%"],["abb","Abbinamenti FM","Ripeti ad alta voce un consiglio per 5 piatti"],["carta","Carta dei vini","Fotografa la carta del QR e mandamela"]]}
+ {w:"Settimana 3",d:"15-21 dicembre",t:[["m5","Modulo 5 · Champagne, Franciacorta, dosaggi","Brut, Extra Dry e la trappola"],["m6","Modulo 6 · Denominazioni e zone","DOCG, DOC, IGT, l'Emilia-Romagna"],["q56","Quiz moduli 5 e 6",""],["men2","Menu: la sera e i C*ketti","Quiz Menu sulla categoria Sera"],["cv1","Carta vini: bollicine e bianchi","Leggi la sezione Carta vini, filtro Bollicine e Bianchi"]]},
+ {w:"Settimana 4",d:"22-28 dicembre",t:[["m7","Modulo 7 · Degustare, servire, conservare","Vista, naso, bocca. Temperature"],["m8","Modulo 8 · Abbinamenti","Le 4 regole e le 3 domande"],["m9","Modulo 9 · Davanti al cliente","Cosa dire e cosa non dire mai"],["q789","Quiz moduli 7, 8 e 9",""],["men3","Menu: cocktail e birre","Quiz Menu sulla categoria Bar, con le voci ★"],["cv2","Carta vini: rosati e rossi","Leggi la sezione Carta vini, filtro Rosati e Rossi"]]},
+ {w:"Ripasso finale",d:"29-31 dicembre",t:[["rip","Ripasso misto","Quiz vino su tutti i moduli: obiettivo 80%"],["abb","Abbinamenti FM","Ripeti ad alta voce un consiglio per 5 piatti"],["cvq","Quiz Carta FM","Obiettivo 100%: sono i vini che venderai davvero"],["cvd","Domande a Lisa e Fabrizio","Descrizioni mancanti e vino da dessert"]]}
 ];
 let done=store.get("fm-plan",{});
 function renderPlan(){
@@ -240,12 +249,28 @@ const Q=[
 [9,"Quante opzioni proponi?",["Tutta la carta","Due","Solo la più cara","Nessuna, sceglie lui"],1,"Una più leggera e una più decisa. Troppa scelta confonde."],
 [9,"Un cliente è alticcio. Cosa fai?",["Servo ancora, è un cliente","Non servo altro alcol, offro acqua e avviso un collega o il titolare","Gli dico che ha bevuto troppo davanti a tutti","Lo ignoro"],1,"Con garbo, senza giudicare."],
 [9,"Domanda su allergeni o solfiti?",["Rispondo a memoria","Leggo l'etichetta o chiedo a un collega","Dico che non ce ne sono","Dico di chiedere al produttore"],1,"Mai a memoria."],
-[9,"Il cliente sbaglia il nome di un vino. Cosa fai?",["Lo correggo subito","Uso io il nome giusto senza sottolinearlo","Rido","Faccio finta di niente e porto un altro vino"],1,"Non metterlo mai in imbarazzo davanti agli altri."]
+[9,"Il cliente sbaglia il nome di un vino. Cosa fai?",["Lo correggo subito","Uso io il nome giusto senza sottolinearlo","Rido","Faccio finta di niente e porto un altro vino"],1,"Non metterlo mai in imbarazzo davanti agli altri."],
+["C","Quanto costa un calice di bollicine a FM?",["5 €","6 €","7 €","9 €"],2,"Trento DOC, Natusia e Franciacorta al calice costano 7 €. Bianchi e rossi al calice 6 €."],
+["C","Quanto costa un calice di bianco o di rosso?",["5 €","6 €","7 €","8 €"],1,"Tutti i calici di fermi costano 6 € (125 ml)."],
+["C","Un cliente vuole bollicine al calice per l'aperitivo. Cosa proponi?",["Champagne Diebolt-Vallois","Trento DOC Ascendum o Natusia","Moscato Giallo","Valpolicella"],1,"Due opzioni, come dice il modulo 9. Lo Champagne c'è solo in bottiglia (70 €)."],
+["C","Il Moscato Giallo Pfefferer è…",["Dolce, perfetto con la tenerina","Secco e aromatico","Un rosso","Uno spumante"],1,"La trappola: si chiama Moscato ma è secco. Profuma di pesca e albicocca."],
+["C","Il calice di rosso della Romagna è…",["Barbera Pelisa","Rosso Conero","Sangiovese di Romagna Balitore","Valpolicella Rio Albo"],2,"Sangiovese in purezza di Modigliana, strutturato, 12 mesi in legno."],
+["C","Quale bianco consigli con l'Insalata Special (salmone affumicato)?",["Ribolla Gialla Il Tasso","Barbera Pelisa","Langhe Nebbiolo","Custoza"],0,"La carta consiglia la Ribolla proprio con il pesce affumicato."],
+["C","Che uva c'è nel Soave San Michele?",["Glera","Garganega","Verdicchio","Chardonnay"],1,"Garganega in purezza, da suoli vulcanici."],
+["C","Rosso morbido, poco tannico, fatto in acciaio, ottimo con il pollo?",["Valpolicella Rio Albo","Langhe Nebbiolo","Sangiovese Balitore","Barbera Pelisa"],0,"Corvina, Corvinone e Rondinella. Il Nebbiolo invece è tannico."],
+["C","Lo Champagne in carta è Blanc de Blancs. Cosa vuol dire?",["Solo uve bianche (Chardonnay)","Solo uve nere","Senza zucchero","Rosato"],0,"Modulo 5: Blanc de Blancs = solo uve bianche, fresco ed elegante."],
+["C","Quale vino viene dai Colli Piacentini, come la coppa piacentina?",["Thara Luretta","Soave","Ribolla Gialla","Rosso Conero"],0,"Chardonnay e Malvasia, senza legno. Quello che nasce insieme va bene insieme."],
+["C","Che uve ci sono nel Natusia?",["100% Chardonnay","60% Pinot Nero e 40% Chardonnay","Glera","Garganega"],1,"Metodo Classico dell'Alta Langa, 24 mesi sui lieviti."],
+["C","Dove riposa il Verdicchio Moro della Genga?",["Barrique","Acciaio","Cemento","Anfora"],2,"12 mesi in cemento: neutro come l'acciaio ma più morbido (modulo 2)."],
+["C","Il cliente vuole una bottiglia di rosso importante per la carne. Cosa proponi?",["Langhe Nebbiolo Fregonese","Valpolicella Rio Albo","Côtes de Provence Rosé","Soave"],0,"Nebbiolo: struttura e tannino elegante. In alternativa la Barbera Pelisa."],
+["C","Qual è l'unico rosato in carta?",["Côtes de Provence La Rouillère","Rosso Conero","Ribolla Gialla","Custoza"],0,"Rosato di Provenza da Grenache, Cinsault, Syrah, Rolle e Mourvèdre."],
+["C","Un cliente chiede un vino dolce per la tenerina. Cosa fai?",["Porto il Moscato Giallo","Gli spiego che in carta non c'è un vino dolce e propongo un'alternativa","Porto lo Champagne","Porto un rosso"],1,"Non inventare. Il Moscato in carta è secco: con il dolce sembrerebbe amaro."],
+["C","Quanto costa la bottiglia di Champagne?",["35 €","50 €","70 €","90 €"],2,"Diebolt-Vallois Blanc de Blancs Brut, 70 €."]
 ];
-const MODS=["Tutti",1,2,3,4,5,6,7,8,9];
+const MODS=["Tutti","C",1,2,3,4,5,6,7,8,9];
 let qMod="Tutti",qList=[],qi=0,qScore=0;
 function startQuiz(){
-  qList=shuffle(Q.filter(q=>qMod==="Tutti"||q[0]===qMod));
+  qList=shuffle(Q.filter(q=>qMod==="Tutti"?q[0]!=="C":q[0]===qMod));
   if(qMod==="Tutti")qList=qList.slice(0,15);
   qi=0;qScore=0;renderQ();
 }
@@ -259,7 +284,7 @@ function renderQ(){
   }
   const [m,q,opts,ans,why]=qList[qi];
   const order=shuffle(opts.map((o,i)=>i));
-  box.innerHTML=`<div class="card"><div class="qmeta"><span>Modulo ${m}</span><span>${qi+1} / ${qList.length}</span></div><p class="q">${esc(q)}</p><div class="opts">${order.map(i=>`<button class="opt" data-i="${i}">${esc(opts[i])}</button>`).join("")}</div><div id="fb"></div></div>`;
+  box.innerHTML=`<div class="card"><div class="qmeta"><span>${m==="C"?"Carta FM":"Modulo "+m}</span><span>${qi+1} / ${qList.length}</span></div><p class="q">${esc(q)}</p><div class="opts">${order.map(i=>`<button class="opt" data-i="${i}">${esc(opts[i])}</button>`).join("")}</div><div id="fb"></div></div>`;
   box.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
     const i=+b.dataset.i,ok=i===ans;if(ok)qScore++;
     box.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(+x.dataset.i===ans)x.classList.add("right")});
@@ -270,8 +295,8 @@ function renderQ(){
 }
 function renderModChips(){
   const best=store.get("fm-best",{});
-  $("#modChips").innerHTML=MODS.map(m=>`<button class="chip" data-m="${m}" aria-pressed="${m===qMod}">${m==="Tutti"?"Ripasso misto":"Mod. "+m}${best[String(m)]!=null?` · ${best[String(m)]}%`:""}</button>`).join("");
-  document.querySelectorAll("#modChips .chip").forEach(c=>c.onclick=()=>{qMod=c.dataset.m==="Tutti"?"Tutti":+c.dataset.m;renderModChips();startQuiz()});
+  $("#modChips").innerHTML=MODS.map(m=>`<button class="chip" data-m="${m}" aria-pressed="${m===qMod}">${m==="Tutti"?"Ripasso misto":m==="C"?"Carta FM":"Mod. "+m}${best[String(m)]!=null?` · ${best[String(m)]}%`:""}</button>`).join("");
+  document.querySelectorAll("#modChips .chip").forEach(c=>c.onclick=()=>{qMod=/^\d+$/.test(c.dataset.m)?+c.dataset.m:c.dataset.m;renderModChips();startQuiz()});
 }
 
 /* ---------- MENU ---------- */
@@ -383,20 +408,51 @@ function renderMenuChips(){
 
 /* ---------- ABBINAMENTI ---------- */
 const P=[
-["Apero Box","salame, erbazzone, pizza, patatine","Bollicine Brut (Metodo Classico o Prosecco)","Spritz Orange ★ o Birra Pop","Freschezza contro grasso: le bollicine puliscono la bocca da fritti e salumi."],
-["Piada La Tradizionale","crudo, squacquerone, rucola","Lambrusco, rosato o Pignoletto frizzante","Birra Alla Ceca","Quello che nasce insieme va bene insieme: piadina e vini di Romagna ed Emilia."],
-["Bruschetta mortadella / Spianata","salumi emiliani","Lambrusco o bollicine Brut","Birra Guglielmo ★","Salumi e formaggi freschi: bianco fresco, rosato o Lambrusco."],
-["Coppa piacentina","salume, squacquerone, peperoncini","Lambrusco o rosato","Birra Amleto (rossa)","Il frizzante del Lambrusco pulisce il grasso del salume."],
-["Lasagna al ragù","pasta con sugo di carne","Rosso giovane e fresco: Sangiovese di Romagna","Birra Amleto (rossa)","Peso con peso: sugo di carne con un rosso giovane."],
-["Pici cacio e pepe","pasta con formaggio","Bianco fresco o bollicine Brut","Birra Guglielmo ★","La freschezza alleggerisce il formaggio."],
-["Insalata Special / Bowl Salmone","salmone, avocado, verdure","Bianco secco e fresco o bollicine Brut","Gin Tonic Dry Di Baldo ★","Pesce e verdure: bianco secco e fresco."],
-["Tagliata di pollo / Chicke'n'Cheese","carne bianca","Bianco con un po' di corpo o rosato","Birra Guglielmo ★","Carne bianca: niente rosso troppo tannico."],
-["Maxi Tosco Toast / Peperoncini piccanti","piccante","Bianco aromatico o bollicine fresche","Birra Pop (agrumata, beverina)","Con il piccante evita i vini tannici e molto alcolici."],
-["Pecorino romagnolo","formaggio con noci e confettura","Sangiovese di Romagna o Albana","Super Bitter Baladin","Formaggio saporito con un vino di carattere della stessa zona."],
-["Piatto vegetariano / Mix di cereali","verdure, cereali, legumi","Bianco fresco, Pignoletto","Botanic Radler Cedro","Piatti leggeri, vini leggeri."],
-["Tenerina al cioccolato / dolci","dolce","Vino dolce, Moscato o spumante dolce","Caffè Goloso","Il vino deve essere più dolce del cibo, altrimenti sembra amaro."]
+["Apero Box","salame, erbazzone, pizza, patatine","Trento DOC Ascendum o Natusia (7 €)","—","Spritz Orange ★ o Birra Pop","Freschezza contro grasso: le bollicine puliscono la bocca. La carta consiglia il Natusia proprio con fritture e antipasti."],
+["Piada La Tradizionale","crudo, squacquerone, rucola","Verdicchio Moro della Genga (6 €)","Thara Luretta (24 €)","Birra Alla Ceca","Bianco fresco e sapido con salumi e formaggi freschi. Il Verdicchio in carta è indicato anche con i salumi."],
+["Bruschetta mortadella / Spianata","salumi emiliani","Trento DOC Ascendum (7 €)","Thara Luretta (24 €)","Birra Guglielmo ★","Le bollicine sgrassano la mortadella."],
+["Coppa piacentina","salume, squacquerone, peperoncini","Verdicchio (6 €)","Thara Luretta (24 €)","Birra Amleto (rossa)","Quello che nasce insieme va bene insieme: il Thara viene dai Colli Piacentini, come la coppa."],
+["Lasagna al ragù","pasta con sugo di carne","Valpolicella Rio Albo o Sangiovese Atto II (6 €)","Barbera Pelisa (26 €)","Birra Amleto (rossa)","Peso con peso: sugo di carne con un rosso fresco e non troppo pesante."],
+["Pici cacio e pepe","pasta con formaggio","Soave San Michele (6 €)","Trento DOC Ascendum (33 €)","Birra Guglielmo ★","La freschezza alleggerisce il formaggio."],
+["Insalata Special / Bowl Salmone","salmone, avocado, verdure","Ribolla Gialla Il Tasso (6 €)","Ribolla Gialla (24 €)","Gin Tonic Dry Di Baldo ★","La carta consiglia la Ribolla con il pesce affumicato: abbinamento perfetto."],
+["Insalata Greca","feta, olive, melanzane, pomodorini","Soave San Michele (6 €)","Côtes de Provence Rosé (33 €)","Hugo","Il rosato di Provenza è pensato per la cucina mediterranea."],
+["Tagliata di pollo / Chicke'n'Cheese","carne bianca","Valpolicella Rio Albo (6 €)","Valpolicella (24 €)","Birra Guglielmo ★","Rosso morbido e poco tannico: la carta lo abbina al pollo alla griglia."],
+["Maxi Tosco Toast / Peperoncini piccanti","piccante","Moscato Giallo Pfefferer (6 €)","Moscato Giallo (26 €)","Birra Pop (agrumata)","Con il piccante: bianco aromatico. Evita rossi tannici e molto alcolici."],
+["Pecorino romagnolo","formaggio con noci e confettura","Sangiovese di Romagna Balitore (6 €)","Barbera Pelisa (26 €)","Super Bitter Baladin","Formaggio saporito con il rosso della stessa terra, strutturato e speziato."],
+["Piatto vegetariano / Mix di cereali","verdure, cereali, legumi","Soave San Michele (6 €)","Custoza San Michelin (25 €)","Botanic Radler Cedro","Piatti leggeri, vini leggeri. La carta indica il Soave con i piatti vegetariani."],
+["Tenerina al cioccolato / dolci","dolce","In carta non c'è un vino dolce","—","Caffè Goloso","Il vino deve essere più dolce del cibo. Attenzione: il Moscato Giallo in carta è secco, non va con il dolce."]
 ];
-function renderPairs(){$("#pairs").innerHTML=P.map(p=>`<div class="pair"><div class="dish">${esc(p[0])} <small>· ${esc(p[1])}</small></div><div class="w"><span>Vino</span><span>${esc(p[2])}</span></div><div class="w"><span>In menu</span><span>${esc(p[3]).replace("★",'<span class="star">★</span>')}</span></div><div class="w"><span>Perché</span><span style="color:var(--muted)">${esc(p[4])}</span></div></div>`).join("")}
+function renderPairs(){$("#pairs").innerHTML=P.map(p=>`<div class="pair"><div class="dish">${esc(p[0])} <small>· ${esc(p[1])}</small></div><div class="w"><span>Calice</span><span>${esc(p[2])}</span></div>${p[3]!=="—"?`<div class="w"><span>Bottiglia</span><span>${esc(p[3])}</span></div>`:""}<div class="w"><span>Bar</span><span>${esc(p[4]).replace("★",'<span class="star">★</span>')}</span></div><div class="w"><span>Perché</span><span style="color:var(--muted)">${esc(p[5])}</span></div></div>`).join("")}
+
+/* ---------- CARTA VINI ---------- */
+// [tipo, nome, produttore, calice, bottiglia, uva, zona, stile/frase, abbina, temperatura]
+const W=[
+["Bollicine","Trento DOC Brut Metodo Classico","Ascendum","7","33","Prevalentemente Chardonnay","Trentino","Cremoso e vivace, profuma di mela verde, agrumi e pane fresco.","Aperitivo, Apero Box",""],
+["Bollicine","Metodo Classico \"Natusia\"","Cascina Pastori Colombo","7","30","60% Pinot Nero, 40% Chardonnay","Alta Langa astigiana (Piemonte)","Brut, 24 mesi sui lieviti: crosta di pane, agrumi, fiori bianchi. Fresco ed elegante.","Aperitivo, antipasti, pesce, fritture","6-8 °C"],
+["Bollicine","Franciacorta","Ca' del Faro","7","35","","Franciacorta (Lombardia)","Metodo Classico DOCG. La carta non ha la descrizione: chiedi a Lisa e Fabrizio.","",""],
+["Bollicine","Champagne Blanc de Blancs Brut","Diebolt-Vallois","","70","Solo Chardonnay","Cramant, Côte des Blancs (Champagne)","Limone, pera e brioche, molto minerale. Ricco, fresco, finale lungo. La bottiglia per festeggiare.","Occasioni speciali",""],
+["Bianchi","Verdicchio dei Castelli di Jesi Classico Superiore \"Moro della Genga\"","Bruno Cavallaro","6","24","Verdicchio in purezza","Rosora, Ancona (Marche)","Fatto in cemento. Fresco e sapido, con il tipico finale di mandorla.","Crudi, fritture, crostacei, carni bianche, salumi","10-12 °C"],
+["Bianchi","Soave Classico San Michele","Ca' Rugate","6","25","Garganega in purezza","Monteforte d'Alpone, suoli vulcanici (Veneto)","Fiori di campo, camomilla e sambuco. Fresco e minerale, finale di mandorla.","Pesce delicato, piatti vegetariani, aperitivo",""],
+["Bianchi","Ribolla Gialla IGP","Il Tasso","6","24","Ribolla Gialla, autoctono","Friuli Venezia Giulia","Mela verde, agrumi e fiori bianchi. Fresco e sapido.","Crostacei, antipasti di mare, pesce affumicato",""],
+["Bianchi","Moscato Giallo Pfefferer","Colterenzio","6","26","Moscato Giallo","Alto Adige","Aromatico: pesca, albicocca, fiori e spezie. Attenzione: è SECCO, non dolce.","Aperitivo, piatti di mare leggeri","Fresco"],
+["Bianchi","Custoza San Michelin","Cantina Gorgo","","25","Garganega, Cortese, Trebbiano, Friulano (cuvée)","Colline del Garda (Veneto), biologico","Pera e pesca bianca, erbe aromatiche. Fresco, leggero, sapido. Tre Bicchieri 2021.","",""],
+["Bianchi","Bianco \"Thara\" Chardonnay-Malvasia","Luretta","","24","Chardonnay e Malvasia di Candia aromatica","Colli Piacentini (Emilia)","Senza legno: fiori bianchi, pesca, note erbacee. Equilibrato e sapido.","Pesce leggero, verdure, antipasti, salumi","8-10 °C"],
+["Bianchi","Rubicone Bianco \"Aulente\"","San Patrignano","","20","","Romagna","Lo fa San Patrignano, come il pane delle bruschette. La carta non ha la descrizione: chiedi.","",""],
+["Rosati","Côtes de Provence Rosé","Domaine La Rouillère","","33","Grenache, Cinsault, Syrah, Rolle, Mourvèdre","Gassin, vicino a Saint-Tropez (Provenza)","Rosa salmone tenue: fragola e frutti rossi, fresco e agrumato, un tocco di pepe bianco.","Aperitivo, crudi, pesce, cucina mediterranea","8-10 °C"],
+["Rossi","Sangiovese di Romagna Superiore DOC \"Balitore\"","Balia di Zola","6","","Sangiovese in purezza","Modigliana (Romagna)","Il rosso della nostra terra: ciliegia, prugna, spezie dolci. Strutturato, 12 mesi in legno.","Carni rosse, arrosti, formaggi stagionati","16-18 °C"],
+["Rossi","Sangiovese \"Il Teatro Atto II\"","","6","25","Sangiovese","","La carta non ha la descrizione: chiedi a Lisa e Fabrizio.","",""],
+["Rossi","Valpolicella DOC \"Rio Albo\"","Ca' Rugate","6","24","Corvina, Corvinone, Rondinella","Verona (Veneto)","Fatto in acciaio. Mora e ciliegia, morbido e succoso, poco tannico.","Pollo e maiale alla griglia, formaggi saporiti","14-16 °C"],
+["Rossi","Rosso Conero DOC","Piantate Lunghe","6","24","Montepulciano in purezza","Monte Conero, Ancona (Marche)","Ribes, ciliegia e una nota balsamica di eucalipto. Fresco e morbido.","",""],
+["Rossi","Barbera d'Alba DOC \"Pelisa\"","Monchiero Carbone","6","26","Barbera in purezza","Roero (Piemonte)","Affinata in legno: frutti rossi, spezie e vaniglia. Piena e fresca.","Carni rosse, piatti saporiti, formaggi stagionati","16-18 °C"],
+["Rossi","Langhe Nebbiolo DOC","Davide Fregonese","","35","Nebbiolo in purezza","Langhe (Piemonte)","Ciliegia, viola e rosa. Buona struttura, tannino elegante.","Piatti di carne strutturati",""]
+];
+const WCATS=["Tutti","Al calice","Bollicine","Bianchi","Rosati","Rossi"];let wCat="Tutti";
+function renderCarta(){
+  $("#wineCats").innerHTML=WCATS.map(c=>`<button class="chip" data-c="${c}" aria-pressed="${c===wCat}">${c}</button>`).join("");
+  document.querySelectorAll("#wineCats .chip").forEach(c=>c.onclick=()=>{wCat=c.dataset.c;renderCarta()});
+  const list=W.filter(w=>wCat==="Tutti"||(wCat==="Al calice"?w[3]:w[0]===wCat));
+  $("#wines").innerHTML=list.map(w=>`<div class="pair"><div class="dish">${esc(w[1])}${w[2]?` <small>· ${esc(w[2])}</small>`:""}</div><div class="w"><span>Prezzo</span><span style="font-variant-numeric:tabular-nums">${w[3]?`Calice ${w[3]} €`:""}${w[3]&&w[4]?" · ":""}${w[4]?`Bottiglia ${w[4]} €`:""}</span></div>${w[5]?`<div class="w"><span>Uva</span><span>${esc(w[5])}</span></div>`:""}${w[6]?`<div class="w"><span>Zona</span><span>${esc(w[6])}</span></div>`:""}<div class="w"><span>Com'è</span><span>${esc(w[7])}</span></div>${w[8]?`<div class="w"><span>Con</span><span style="color:var(--muted)">${esc(w[8])}${w[9]?` · ${esc(w[9])}`:""}</span></div>`:""}</div>`).join("");
+}
 
 /* ---------- AL BANCO ---------- */
 const ASK=["Cosa ci mangia?","Lo preferisce più fresco o più deciso?","Su che cifra pensava di stare?"];
@@ -415,6 +471,6 @@ function renderBanco(){
 }
 
 /* ---------- START ---------- */
-renderPlan();renderModChips();startQuiz();renderMenuChips();startMenu();renderPairs();renderBanco();
+renderPlan();renderModChips();startQuiz();renderMenuChips();startMenu();renderPairs();renderCarta();renderBanco();
 show(location.hash.slice(1)||store.get("fm-tab","piano"));
 </script>
