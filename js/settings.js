@@ -88,8 +88,9 @@ export function openSettings() {
         <div class="card">
           <h3>${esc(prefs.householdName || 'Casa')}</h3>
           <p>Codice per invitare l’altra persona:</p>
-          <div class="invite"><code>${esc(prefs.inviteCode)}</code><button type="button" class="btn" id="copy-code">Copia</button></div>
-          <p class="hint">Deve aprire l’app sul suo iPhone, creare un account e scegliere “Hai un codice?”.</p>
+          <div class="invite"><code>${esc(prefs.inviteCode)}</code></div>
+          <button type="button" class="btn primary wide" id="copy-code">📲 Invia link e codice</button>
+          <p class="hint">Si apre WhatsApp, Messaggi o Mail: l’altra persona riceve il link dell’app e il codice. Deve aprire il link in Safari, aggiungere l’app alla schermata Home, creare un account e scegliere “Hai un codice?”.</p>
         </div>
         <button type="button" class="link-btn" id="logout">Esci (${esc(sync.user?.email || '')})</button>`;
     }
@@ -148,12 +149,13 @@ export function openSettings() {
     }
 
     body.querySelector('#copy-code')?.addEventListener('click', async () => {
-      const text = `Entra nella nostra casa su Insieme con il codice ${prefs.inviteCode}`;
+      const link = location.origin + location.pathname;
+      const text = `🏠 Ti invito su Insieme, la nostra app di casa.\n\n1. Apri questo link in Safari: ${link}\n2. Tocca Condividi → "Aggiungi alla schermata Home"\n3. Apri l'app, crea il tuo account e in "Hai un codice?" scrivi: ${prefs.inviteCode}`;
       try {
         if (navigator.share) await navigator.share({ text });
         else {
-          await navigator.clipboard.writeText(prefs.inviteCode);
-          toast('Codice copiato');
+          await navigator.clipboard.writeText(text);
+          toast('Messaggio copiato: incollalo dove vuoi');
         }
       } catch {
         /* condivisione annullata */
