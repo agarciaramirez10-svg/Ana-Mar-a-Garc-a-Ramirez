@@ -371,7 +371,7 @@ async function generate(){
   for(const e of C.roster){ const r=row(e.id); for(let d=0;d<7;d++){ if(!r.l[d])continue; const iv=parseCell(r.t[d]); if(!iv.length)continue; const t=norm(iv);
     let i=open.findIndex(s=>s.d===d&&s.t===t&&s.r&&canDo(e,s.r)&&s.r===e.reparto); if(i<0)i=open.findIndex(s=>s.d===d&&s.t===t&&canDo(e,s.r)); if(i<0)i=open.findIndex(s=>s.d===d&&s.t===t); if(i<0)i=open.findIndex(s=>s.d===d&&Math.abs(s.st-startOf(iv))<0.01); if(i>=0)open.splice(i,1); } }
   let best=null;
-  for(let run=0;run<160;run++){
+  for(let run=0;run<250;run++){
     const st=people.map(e=>{ const r=row(e.id); const day=[]; let used=0,lh=0,clo=0;
       for(let d=0;d<7;d++){ if(r.l[d]){ const iv=parseCell(r.t[d]); const blocked=!iv.length; day.push({iv,lock:true,blocked}); lh+=hoursOf(iv); if(iv.length){used++; if(endOf(iv)>=24)clo++;} } else day.push(null); }
       let pe=null; const pr=prev&&prev.rows&&prev.rows[e.id]; if(pr){const iv=parseCell(pr.t[6]); if(iv.length)pe=endOf(iv)-24;}
@@ -412,7 +412,7 @@ async function generate(){
       byDay[s.d].push({st:s.st,en:s.en,k:isKitchen(pick.e)?1:isFront(pick.e)?-1:0});
     }
     // riparazione: un turno scoperto va a X se il turno di X quel giorno può passare a Y
-    for(let pass=0;pass<2&&miss.length;pass++){
+    for(let pass=0;pass<4&&miss.length;pass++){
       const still=[];
       for(const s of miss){
         let done=false;
