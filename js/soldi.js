@@ -13,6 +13,7 @@ import { esc, openSheet, toast } from './ui.js';
 
 let month = null; // mese guardato (YYYY-MM)
 let summaryMode = 'month';
+let who = 'all'; // 'all' = tutte e due insieme, oppure il nome di una persona
 let showFinished = false;
 
 // Scorciatoie per creare in fretta le rate più comuni.
@@ -50,9 +51,15 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
 
   // ---------------------------------------------------------------- utilità
 
-  const allMov = () => movements.all();
+  if (who !== 'all' && !PEOPLE.includes(who)) who = 'all';
+  const isMine = (personName) => who === 'all' || personName === who;
+  const everyMov = () => movements.all(); // sempre tutte e due (budget, suggerimenti)
+  const allMov = () => everyMov().filter((m) => isMine(m.paid_by)); // secondo il filtro scelto
   const monthMov = (key) => allMov().filter((m) => m.date.startsWith(key));
-  const spentIn = (key, cat) => monthMov(key).filter((m) => m.kind === 'expense' && m.category === cat).reduce((s, m) => s + m.amount_cents, 0);
+  const whoLabel = () => (who === 'all' ? '' : ` · ${who}`);
+  const whoBar = () => `
+    <div class="who-bar" role="group" aria-label="Di chi">${segButtons('who', [['all', '👥 Insieme'], ...PEOPLE.map((p) => [p, p])], who)}</div>`;
+  const spentIn = (key, cat) => everyMov().filter((m) => m.date.startsWith(key)).filter((m) => m.kind === 'expense' && m.category === cat).reduce((s, m) => s + m.amount_cents, 0);
   const budgetOf = (cat) => budgets.all().find((b) => b.category === cat)?.amount_cents || 0;
 
   function budgetWarning(m) {
@@ -67,7 +74,7 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
   }
 
   function lastFor(cat) {
-    return allMov()
+    return everyMov()
       .filter((m) => m.kind === 'expense' && m.category === cat)
       .sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at))[0];
   }
@@ -91,7 +98,7 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
 
   /** Acquisti a rate ancora da finire (PayPal, Shein, Klarna…), per persona. */
   function debtsCard() {
-    const plans = bills.all().filter((b) => b.active && b.installments_total);
+    const plans = bills.all().filter((b) => b.active && b.installments_total && isMine(b.paid_by));
     if (!plans.length) {
       return `
         <section class="card debts">
@@ -139,10 +146,10 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
     const list = monthMov(month).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
     const inc = list.filter((m) => m.kind === 'income').reduce((s, m) => s + m.amount_cents, 0);
     const out = list.filter((m) => m.kind === 'expense').reduce((s, m) => s + m.amount_cents, 0);
-    setSubtitle(`${monthLabel(month)}: uscite ${money(out)}`);
-    const paidBy = PEOPLE.map((p) => [p, list.filter((m) => m.kind === 'expense' && m.paid_by === p).reduce((s, m) => s + m.amount_cents, 0)]);
+    setSubtitle(`${monthLabel(month)}${whoLabel()}: uscite ${money(out)}`);
+    const paidBy = PEOPLE.filter(isMine).map((p) => [p, list.filter((m) => m.kind === 'expense' && m.paid_by === p).reduce((s, m) => s + m.amount_cents, 0)]);
 
-    let html = header() + monthNav(monthLabel(month));
+    let html = header() + whoBar() + monthNav(monthLabel(month));
     if (backupIsOld() && allMov().length >= 5) {
       html += `<div class="install-hint"><span>💾 È passato più di un mese dall'ultima copia di sicurezza.</span><button type="button" data-action="backup" class="link-btn">Fai la copia</button></div>`;
     }
@@ -152,7 +159,9 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
         <div class="stat"><span>Uscite</span><b class="expense">${money(out)}</b></div>
         <div class="stat"><span>Differenza</span><b>${money(inc - out)}</b></div>
       </section>
-      <p class="paid-by">${paidBy.map(([p, c]) => `${esc(p)} ha pagato <b>${money(c)}</b>`).join(' · ')}</p>
+      ${who === 'all'
+        ? `<p class="paid-by">${paidBy.map(([p, c]) => `${esc(p)} ha pagato <b>${money(c)}</b>`).join(' · ')}</p>`
+        : `<p class="paid-by">Entrate ricevute e spese pagate da <b>${esc(who)}</b>.</p>`}
       ${debtsCard()}
       <button type="button" class="btn primary wide" data-action="add-mov">+ Aggiungi spesa o entrata</button>`;
 
@@ -281,11 +290,11 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
   }
 
   function renderBills() {
-    const list = bills.all().sort((a, b) => a.next_due.localeCompare(b.next_due));
+    const list = bills.all().filter((b) => isMine(b.paid_by)).sort((a, b) => a.next_due.localeCompare(b.next_due));
     const active = list.filter((b) => b.active);
     const endOfMonth = monthKey(todayISO());
     const thisMonth = active.filter((b) => monthKey(b.next_due) <= endOfMonth).reduce((s, b) => s + b.amount_cents, 0);
-    setSubtitle(active.length ? `Da pagare entro fine mese: ${money(thisMonth)}` : 'Nessuna scadenza');
+    setSubtitle(active.length ? `Da pagare entro fine mese${whoLabel()}: ${money(thisMonth)}` : 'Nessuna scadenza');
 
     const groups = [
       ['In ritardo', active.filter((b) => billStatus(b) === 'overdue')],
@@ -293,9 +302,9 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
       ['Più avanti', active.filter((b) => billStatus(b) === 'later')],
     ];
     const finished = list.filter((b) => !b.active);
-    const perPerson = PEOPLE.map((p) => [p, active.filter((b) => b.paid_by === p && monthKey(b.next_due) <= endOfMonth).reduce((s, b) => s + b.amount_cents, 0)]);
+    const perPerson = PEOPLE.filter(isMine).map((p) => [p, active.filter((b) => b.paid_by === p && monthKey(b.next_due) <= endOfMonth).reduce((s, b) => s + b.amount_cents, 0)]);
 
-    let html = header();
+    let html = header() + whoBar();
     html += `<button type="button" class="btn primary wide" data-action="add-bill" style="margin-top:14px">+ Aggiungi rata o scadenza</button>`;
     if (active.length) html += `<p class="paid-by">Entro fine mese: ${perPerson.map(([p, c]) => `${esc(p)} <b>${money(c)}</b>`).join(' · ')}</p>`;
     if (!list.length) {
@@ -438,18 +447,19 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
     const exp = list.filter((m) => m.kind === 'expense');
     const inc = list.filter((m) => m.kind === 'income').reduce((s, m) => s + m.amount_cents, 0);
     const out = exp.reduce((s, m) => s + m.amount_cents, 0);
-    setSubtitle(isMonth ? monthLabel(month) : `Anno ${year}`);
+    setSubtitle((isMonth ? monthLabel(month) : `Anno ${year}`) + whoLabel());
 
     const byCat = EXPENSE_CATEGORIES.map((c) => {
       const spent = exp.filter((m) => m.category === c.id).reduce((s, m) => s + m.amount_cents, 0);
-      const budget = isMonth ? budgetOf(c.id) : budgetOf(c.id) * 12;
+      // i budget sono della casa: si vedono solo nella vista "Insieme"
+      const budget = who !== 'all' ? 0 : isMonth ? budgetOf(c.id) : budgetOf(c.id) * 12;
       return { ...c, spent, budget };
     })
       .filter((c) => c.spent || c.budget)
       .sort((a, b) => b.spent - a.spent);
     const max = Math.max(1, ...byCat.map((c) => Math.max(c.spent, c.budget)));
 
-    let html = header();
+    let html = header() + whoBar();
     html += `<div style="margin-top:14px">${segButtons('mode', [['month', 'Mese'], ['year', 'Anno']], summaryMode)}</div>`;
     html += monthNav(isMonth ? monthLabel(month) : year);
     html += `
@@ -460,22 +470,23 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
       </section>`;
 
     // chi ha pagato cosa
-    html += `<section class="card"><h3 class="section-label">Chi ha pagato cosa</h3>${PEOPLE.map((p) => {
+    html += `<section class="card"><h3 class="section-label">${who === 'all' ? 'Chi ha pagato cosa' : `Le spese di ${esc(who)}`}</h3>${PEOPLE.filter(isMine).map((p) => {
       const mine = exp.filter((m) => m.paid_by === p);
       const tot = mine.reduce((s, m) => s + m.amount_cents, 0);
+      const got = list.filter((m) => m.kind === 'income' && m.paid_by === p).reduce((s, m) => s + m.amount_cents, 0);
       const top = EXPENSE_CATEGORIES.map((c) => [c, mine.filter((m) => m.category === c.id).reduce((s, m) => s + m.amount_cents, 0)])
         .filter(([, v]) => v)
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 4)
+        .slice(0, who === 'all' ? 4 : 8)
         .map(([c, v]) => `${c.emoji} ${esc(c.label)} ${money(v)}`)
         .join(' · ');
-      return `<p class="person-line"><b>${esc(p)}: ${money(tot)}</b><br /><span class="item-meta">${top || 'nessuna spesa'}</span></p>`;
+      return `<p class="person-line"><b>${esc(p)}: spese ${money(tot)}</b>${got ? ` · <span class="income">entrate ${money(got)}</span>` : ''}<br /><span class="item-meta">${top || 'nessuna spesa'}</span></p>`;
     }).join('')}</section>`;
 
     // per categoria, con budget
     html += `<section class="card"><div class="cart-head"><h3 class="section-label">Spese per categoria</h3><button type="button" class="link-btn" data-action="budgets">Budget</button></div>`;
     html += byCat.length
-      ? `<ul class="bars">${byCat
+      ? `${who !== 'all' ? '<p class="hint">I budget sono della casa: si vedono nella vista "Insieme".</p>' : ''}<ul class="bars">${byCat
           .map((c) => {
             const pct = c.budget ? Math.round((c.spent / c.budget) * 100) : 0;
             const level = !c.budget ? '' : pct >= 100 ? 'over' : pct >= 80 ? 'near' : 'ok';
@@ -492,7 +503,7 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
     if (!isMonth) {
       const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
       const rows = months.map((k) => {
-        const ms = allMov().filter((m) => m.date.startsWith(k));
+        const ms = allMov().filter((m) => m.date.startsWith(k)); // già filtrati per persona
         return { k, inc: ms.filter((m) => m.kind === 'income').reduce((s, m) => s + m.amount_cents, 0), out: ms.filter((m) => m.kind === 'expense').reduce((s, m) => s + m.amount_cents, 0) };
       });
       const top = Math.max(1, ...rows.map((r) => Math.max(r.inc, r.out)));
@@ -578,12 +589,12 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
         const year = month.slice(0, 4);
         const list = summaryMode === 'month' ? monthMov(month) : allMov().filter((m) => m.date.startsWith(year));
         if (!list.length) toast('Nessun movimento da esportare');
-        else await exportMovementsCSV(list, summaryMode === 'month' ? month : year);
+        else await exportMovementsCSV(list, (summaryMode === 'month' ? month : year) + whoLabel().replace(' · ', ' '));
         break;
       }
       case 'csv-all':
         if (!allMov().length) toast('Nessun movimento da esportare');
-        else await exportMovementsCSV(allMov(), `fino al ${todayISO()}`);
+        else await exportMovementsCSV(allMov(), `fino al ${todayISO()}${whoLabel().replace(' · ', ' ')}`);
         break;
       case 'backup': await exportBackup(all.everything); render(); break;
     }
@@ -592,6 +603,9 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
   async function onChange(e) {
     if (e.target.name === 'mode') {
       summaryMode = e.target.value;
+      render();
+    } else if (e.target.name === 'who') {
+      who = e.target.value;
       render();
     } else if (e.target.dataset.action === 'restore' && e.target.files[0]) {
       try {

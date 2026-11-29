@@ -1,6 +1,6 @@
 // Service worker: permette di aprire l'app anche senza connessione.
 // Cambia VERSION quando pubblichi una nuova versione dei file.
-const VERSION = 'insieme-v8';
+const VERSION = 'insieme-v9';
 const SHELL = [
   './',
   './index.html',
