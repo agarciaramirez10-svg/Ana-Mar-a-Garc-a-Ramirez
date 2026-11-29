@@ -38,6 +38,22 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 
 I nomi delle due persone sono in `js/money.js` (`PEOPLE`) e devono essere uguali a "Il tuo nome" nelle impostazioni dell'app.
 
+## Avvisi sul telefono
+
+Su iPhone (iOS 16.4 o successivo, app aperta dall'icona sulla schermata Home) l'app può mandare avvisi:
+
+- 💬 messaggio nuovo in bacheca e 🛒 cose nuove nella spesa: arrivano all'altra persona (più prodotti aggiunti di seguito arrivano in un solo avviso);
+- 💶 pagamenti che scadono oggi o domani, o già scaduti: al mattino;
+- 🍽️ cena di stasera: nel pomeriggio.
+
+Si attivano da 👤 → "Attiva gli avvisi", e ognuna sceglie quali ricevere.
+
+Per farli funzionare servono, una volta sola:
+1. eseguire [`supabase/push.sql`](supabase/push.sql) nello SQL Editor di Supabase (tabelle e orari);
+2. pubblicare la funzione [`supabase/functions/notify`](supabase/functions/notify/index.ts) con il nome `notify` e **senza** "Verify JWT" (la funzione controlla da sola chi la chiama).
+
+Le chiavi per firmare gli avvisi le crea la funzione al primo avvio e restano in una tabella privata del database.
+
 ## Metterla online
 
 L'app è fatta solo di file statici (HTML, CSS, JavaScript): basta un qualsiasi hosting gratuito con HTTPS.
@@ -68,6 +84,7 @@ js/soldi.js           sezione Soldi (movimenti, da pagare, riepilogo)
 js/money.js           categorie, importi, saldo tra le persone, scadenze
 js/backup.js          esportazione Excel e copia di sicurezza
 js/risparmio.js       salvadanai e progetti/corsi
+js/push.js            avvisi sul telefono
 js/dates.js           date in italiano
 js/categories.js      reparti e riconoscimento automatico ("latte" → Latticini)
 js/store.js           salvataggio sul telefono
@@ -76,4 +93,6 @@ js/settings.js        account e casa condivisa
 js/config.js          indirizzo e chiave di Supabase
 sw.js                 funzionamento offline
 supabase/schema.sql   tabelle e regole di sicurezza del database
+supabase/push.sql     tabelle e orari degli avvisi
+supabase/functions/   funzione del server che manda gli avvisi
 ```

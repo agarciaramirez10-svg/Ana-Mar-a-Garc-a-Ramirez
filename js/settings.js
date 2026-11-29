@@ -3,6 +3,7 @@
 import { prefs, savePrefs } from './store.js';
 import { sync } from './sync.js';
 import { esc, openSheet, toast } from './ui.js';
+import { enablePush, disablePush, PUSH_KINDS, pushPrefs, pushState, setPushPref, testPush } from './push.js';
 
 export const STATUS_LABEL = {
   local: 'Solo su questo telefono',
@@ -84,6 +85,7 @@ export function openSettings() {
       html += nameField();
     } else {
       html += nameField();
+      html += `<div class="card" id="push-card"><h3>🔔 Avvisi</h3><p class="hint">Controllo…</p></div>`;
       html += `
         <div class="card">
           <h3>${esc(prefs.householdName || 'Casa')}</h3>
@@ -96,6 +98,85 @@ export function openSettings() {
     }
     body.innerHTML = html;
     wire();
+    if (body.querySelector('#push-card')) drawPush();
+  }
+
+  async function drawPush() {
+    const card = body.querySelector('#push-card');
+    if (!card) return;
+    const state = await pushState();
+    let html = '<h3>🔔 Avvisi</h3>';
+    if (state === 'install') {
+      html += '<p>Per ricevere gli avvisi apri l’app dall’icona <b>Insieme</b> sulla schermata Home (non da Safari).</p>';
+    } else if (state === 'unsupported') {
+      html += '<p>Questo telefono non può ricevere avvisi dalle app web. Su iPhone serve iOS 16.4 o successivo: Impostazioni → Generali → Aggiornamento software.</p>';
+    } else if (state === 'denied') {
+      html += '<p>Gli avvisi sono bloccati. Per attivarli: <b>Impostazioni</b> dell’iPhone → <b>Notifiche</b> → <b>Insieme</b> → <b>Consenti notifiche</b>.</p>';
+    } else if (state === 'off') {
+      html += `<p class="hint">Ricevi un avviso quando l’altra persona ti lascia un messaggio, aggiunge cose alla spesa, quando c’è da pagare qualcosa e per la cena di stasera.</p>
+        <button type="button" class="btn primary wide" id="push-on">🔔 Attiva gli avvisi</button>
+        <p class="form-error" id="push-error" hidden></p>`;
+    } else {
+      const p = pushPrefs();
+      html += `<p class="hint">Avvisi attivi su questo telefono. Scegli quali ricevere:</p>
+        <div class="toggles">${PUSH_KINDS.map(
+          ([k, label]) => `<label class="toggle"><span>${label}</span><input type="checkbox" data-kind="${k}" ${p[k] ? 'checked' : ''} /><i aria-hidden="true"></i></label>`,
+        ).join('')}</div>
+        <div class="form-actions">
+          <button type="button" class="btn" id="push-test">Prova</button>
+          <button type="button" class="btn" id="push-off">Disattiva</button>
+        </div>
+        <p class="form-error" id="push-error" hidden></p>`;
+    }
+    card.innerHTML = html;
+    const showErr = (m) => {
+      const e = card.querySelector('#push-error');
+      if (e) {
+        e.textContent = m;
+        e.hidden = false;
+      }
+    };
+    card.querySelector('#push-on')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      e.target.textContent = 'Attivazione…';
+      try {
+        await enablePush();
+        toast('Avvisi attivati 🔔');
+        drawPush();
+      } catch (err) {
+        e.target.disabled = false;
+        e.target.textContent = '🔔 Attiva gli avvisi';
+        showErr(err.message);
+      }
+    });
+    card.querySelector('#push-off')?.addEventListener('click', async () => {
+      try {
+        await disablePush();
+        toast('Avvisi disattivati su questo telefono');
+      } catch (err) {
+        showErr(err.message);
+      }
+      drawPush();
+    });
+    card.querySelector('#push-test')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try {
+        const n = await testPush();
+        toast(n ? 'Avviso di prova inviato: arriva tra qualche secondo' : 'Nessun telefono iscritto: prova a disattivare e riattivare');
+      } catch (err) {
+        showErr(err.message);
+      }
+      e.target.disabled = false;
+    });
+    card.querySelectorAll('[data-kind]').forEach((cb) =>
+      cb.addEventListener('change', async () => {
+        try {
+          await setPushPref(cb.dataset.kind, cb.checked);
+        } catch (err) {
+          showErr(err.message);
+        }
+      }),
+    );
   }
 
   function wire() {

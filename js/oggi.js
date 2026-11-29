@@ -3,6 +3,7 @@
 
 import { addDays, longDate, relDay, todayISO, when } from './dates.js';
 import { prefs } from './store.js';
+import { sync } from './sync.js';
 import { esc, openSheet, toast } from './ui.js';
 import { dueSoon } from './soldi.js';
 import { projectCostsDue } from './risparmio.js';
@@ -95,7 +96,8 @@ export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle
       return;
     }
     const w = readWhen(composer);
-    notes.upsert({ text, ...w, author: prefs.displayName || null, done: false, seen_by: null });
+    const note = notes.upsert({ text, ...w, author: prefs.displayName || null, done: false, seen_by: null });
+    sync.notify('message', note.id);
     textarea.value = '';
     textarea.style.height = '';
     composer.querySelector('[value=today]').checked = true;

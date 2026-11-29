@@ -37,6 +37,8 @@ class Sync extends EventTarget {
     this.started = false;
     this.timers = new Map();
     this.resyncing = null;
+    this.notifyTimers = {};
+    this.notifying = false;
   }
 
   setStatus(status, detail = '') {
@@ -195,6 +197,7 @@ class Sync extends EventTarget {
           await this.flush(c);
         }
         this.setStatus('online');
+        this.flushNotify();
       } catch (e) {
         this.setStatus(navigator.onLine ? 'error' : 'offline', friendlyError(e));
       } finally {
@@ -202,6 +205,63 @@ class Sync extends EventTarget {
       }
     })();
     return this.resyncing;
+  }
+
+  // ---- avvisi all'altra persona ----
+
+  /**
+   * Segnala una novità da avvisare (messaggio in bacheca, cosa nella spesa).
+   * Gli avvisi della spesa aspettano un po', così più prodotti aggiunti di
+   * seguito arrivano in un solo avviso. Senza rete restano in coda.
+   */
+  notify(type, id) {
+    if (!this.enabled) return;
+    const q = this.loadNotify();
+    q.push({ type, id, at: Date.now() });
+    this.saveNotify(q);
+    clearTimeout(this.notifyTimers[type]);
+    this.notifyTimers[type] = setTimeout(() => this.flushNotify(), type === 'shopping' ? 20000 : 1500);
+  }
+
+  loadNotify() {
+    try {
+      return JSON.parse(localStorage.getItem('insieme:notify') || '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  saveNotify(q) {
+    try {
+      localStorage.setItem('insieme:notify', JSON.stringify(q));
+    } catch {
+      /* pazienza: l'avviso non partirà */
+    }
+  }
+
+  async flushNotify() {
+    if (!this.started || this.notifying) return;
+    // le novità vecchie di ore non vale più la pena avvisarle
+    const q = this.loadNotify().filter((e) => Date.now() - e.at < 6 * 3600e3);
+    if (!q.length) return this.saveNotify([]);
+    this.notifying = true;
+    try {
+      // prima mettiamo nel cloud le righe, così il server le trova
+      for (const c of this.collections) await this.flush(c);
+      for (const type of ['message', 'shopping']) {
+        const ids = [...new Set(q.filter((e) => e.type === type).map((e) => e.id))];
+        if (!ids.length) continue;
+        const { error } = await this.client.functions.invoke('notify', { body: { type, ids } });
+        if (error) throw error;
+      }
+      // tolgo solo quelle mandate: nel frattempo potrebbero esserne arrivate altre
+      const sent = new Set(q.map((e) => `${e.type}:${e.id}`));
+      this.saveNotify(this.loadNotify().filter((e) => !sent.has(`${e.type}:${e.id}`)));
+    } catch {
+      /* si riprova al prossimo riallineamento */
+    } finally {
+      this.notifying = false;
+    }
   }
 
   async pull(c) {

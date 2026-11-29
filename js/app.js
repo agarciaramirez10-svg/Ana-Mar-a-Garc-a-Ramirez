@@ -5,6 +5,7 @@ import { mountMenu } from './menu.js';
 import { mountOggi } from './oggi.js';
 import { mountCasa } from './casa.js';
 import { mountSoldi } from './soldi.js';
+import { refreshPush } from './push.js';
 import { openSettings, STATUS_LABEL } from './settings.js';
 
 const collections = {
@@ -145,7 +146,23 @@ sync.init(Object.values(collections));
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  // tocco su un avviso con l'app già aperta: vai alla sezione giusta
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'open') location.hash = new URL(e.data.url).hash || '#oggi';
+  });
 }
+
+// il pallino sull'icona sparisce quando si apre l'app
+const clearBadge = () => navigator.clearAppBadge?.().catch(() => {});
+clearBadge();
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && clearBadge());
+
+// una volta collegati, aggiorna l'iscrizione agli avvisi di questo telefono
+sync.addEventListener('status', function once() {
+  if (sync.status !== 'online') return;
+  sync.removeEventListener('status', once);
+  refreshPush();
+});
 
 // Primo avvio: chiediamo il nome, così si vede chi ha aggiunto cosa.
 if (!prefs.displayName && !sessionStorage.getItem('insieme:askedName')) {

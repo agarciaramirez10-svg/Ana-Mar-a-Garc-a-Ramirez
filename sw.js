@@ -1,6 +1,6 @@
 // Service worker: permette di aprire l'app anche senza connessione.
 // Cambia VERSION quando pubblichi una nuova versione dei file.
-const VERSION = 'insieme-v7';
+const VERSION = 'insieme-v8';
 const SHELL = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const SHELL = [
   './js/money.js',
   './js/backup.js',
   './js/risparmio.js',
+  './js/push.js',
   './js/dates.js',
   './js/settings.js',
   './js/categories.js',
@@ -76,4 +77,46 @@ self.addEventListener('fetch', (event) => {
     );
   }
   // Le chiamate a Supabase passano direttamente.
+});
+
+// ---------------------------------------------------------------- avvisi
+
+self.addEventListener('push', (event) => {
+  let d = {};
+  try {
+    d = event.data ? event.data.json() : {};
+  } catch {
+    d = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    (async () => {
+      await self.registration.showNotification(d.title || 'Insieme', {
+        body: d.body || '',
+        icon: 'icons/icon-192.png',
+        badge: 'icons/icon-192.png',
+        tag: d.tag,
+        data: { url: d.url || './' },
+      });
+      try {
+        await self.navigator.setAppBadge?.();
+      } catch {
+        /* il pallino sull'icona è facoltativo */
+      }
+    })(),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || './', self.registration.scope).href;
+  event.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const w of wins) {
+        w.postMessage({ type: 'open', url });
+        if ('focus' in w) return w.focus();
+      }
+      return self.clients.openWindow(url);
+    })(),
+  );
 });

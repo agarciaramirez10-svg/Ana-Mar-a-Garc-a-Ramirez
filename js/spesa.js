@@ -3,6 +3,7 @@
 
 import { CATEGORIES, CATEGORY_BY_ID, guessCategory, normalize } from './categories.js';
 import { prefs } from './store.js';
+import { sync } from './sync.js';
 import { esc, openSheet, toast } from './ui.js';
 
 const STARTER_IDEAS = ['Latte', 'Pane', 'Uova', 'Acqua', 'Frutta', 'Caffè', 'Pasta', 'Carta igienica'];
@@ -36,7 +37,9 @@ export function addToShopping(items, text, category, { note = null } = {}) {
   }
   const inCart = all.find((i) => i.done && normalize(i.name) === key);
   if (inCart) {
-    return { row: items.upsert({ id: inCart.id, done: false, quantity: quantity || inCart.quantity }), status: 'restored' };
+    const row = items.upsert({ id: inCart.id, done: false, quantity: quantity || inCart.quantity });
+    sync.notify('shopping', row.id);
+    return { row, status: 'restored' };
   }
   const row = items.upsert({
     name: capitalize(name),
@@ -46,6 +49,7 @@ export function addToShopping(items, text, category, { note = null } = {}) {
     done: false,
     added_by: prefs.displayName || null,
   });
+  sync.notify('shopping', row.id);
   return { row, status: 'added' };
 }
 
