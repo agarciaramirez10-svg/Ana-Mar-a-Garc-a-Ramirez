@@ -24,12 +24,20 @@ var WEEK_FIRST = 5; // prima riga dei dipendenti nella scheda Settimana
 /* ======================= MENU ======================= */
 function onOpen() {
   SpreadsheetApp.getUi().createMenu("Turni")
-    .addItem("Genera orario", "generaOrario")
-    .addItem("Aggiorna lineare", "aggiornaLineare")
+    .addItem("Genera orario", "menuGenera")
+    .addItem("Aggiorna lineare", "menuLineare")
     .addSeparator()
-    .addItem("Nuova settimana (archivia e svuota)", "nuovaSettimana")
-    .addItem("Ricava schema da questa settimana", "ricavaSchema")
+    .addItem("Nuova settimana (archivia e svuota)", "menuNuovaSettimana")
+    .addItem("Ricava schema da questa settimana", "menuRicavaSchema")
     .addToUi();
+}
+function menuGenera() { run(generaOrario); }
+function menuLineare() { run(function () { aggiornaLineare(); ss().toast("Lineare aggiornata.", "Turni", 5); }); }
+function menuNuovaSettimana() { run(nuovaSettimana); }
+function menuRicavaSchema() { run(ricavaSchema); }
+function run(fn) {
+  try { fn(); }
+  catch (err) { SpreadsheetApp.getUi().alert("Errore", "Qualcosa non va: " + (err && err.message ? err.message : err) + "\n\nControlla le schede Personale e Schema turni, poi riprova.", SpreadsheetApp.getUi().ButtonSet.OK); }
 }
 
 /* ======================= ORARI ======================= */
@@ -83,13 +91,9 @@ function dayIndex(v) {
   return -1;
 }
 
-/** Ore lavorate in un intervallo di celle. Uso: =ORE(F5:L5) */
-function ORE(range) {
-  var s = 0;
-  var rows = Array.isArray(range) ? range : [[range]];
-  rows.forEach(function (r) { (Array.isArray(r) ? r : [r]).forEach(function (v) { s += hoursOf(parseCell(v)); }); });
-  return s;
-}
+/* Formula del foglio (non usa funzioni dello script) che somma le ore dei turni scritti in F:L della riga. */
+var ORE_FORMULA = "=SUM(MAP(F#:L#,LAMBDA(cel,LET(txt,REGEXREPLACE(cel&\"\",\"\\(.*?\\)\",\" \"),pat,\"(\\d{1,2})(?:[.:](\\d{2}))?\\s*/\\s*(\\d{1,2})(?:[.:](\\d{2}))?\",fh,LAMBDA(ga,gb,gc,gd,LET(ini,VALUE(ga)+IFERROR(VALUE(gb)/60,0),fin,VALUE(gc)+IFERROR(VALUE(gd)/60,0),inix,IF(ini<6,ini+24,ini),finx,IF(fin<=inix,fin+24,fin),IF(finx-inix>16,0,finx-inix))),ma,IFERROR(REGEXEXTRACT(txt,pat),\"\"),xa,IFERROR(fh(INDEX(ma,1,1),INDEX(ma,1,2),INDEX(ma,1,3),INDEX(ma,1,4)),0),mb,IFERROR(REGEXEXTRACT(txt,pat&\".*?\"&pat),\"\"),xb,IFERROR(fh(INDEX(mb,1,5),INDEX(mb,1,6),INDEX(mb,1,7),INDEX(mb,1,8)),0),xa+xb))))";
+function oreFormula(r) { return ORE_FORMULA.split("#").join(String(r)); }
 
 /* ======================= LETTURA ======================= */
 function ss() { return SpreadsheetApp.getActive(); }
@@ -159,12 +163,17 @@ function readDati() {
 function writeDati(m) {
   var sh = ss().getSheetByName(SH_DATI) || ss().insertSheet(SH_DATI);
   sh.clear();
+  ensureSize(sh, Object.keys(m).length + 2, 16);
   var rows = [["key", "gen1", "gen2", "gen3", "gen4", "gen5", "gen6", "gen7", "pos1", "pos2", "pos3", "pos4", "pos5", "pos6", "pos7", "domenica prec."]];
   Object.keys(m).forEach(function (k) {
     var x = m[k]; rows.push([k].concat(pad7(x.gen), pad7(x.pos), [x.prevSun || ""]));
   });
   sh.getRange(1, 1, rows.length, 16).setNumberFormat("@").setValues(rows);
   sh.hideSheet();
+}
+function ensureSize(sh, rows, cols) {
+  if (sh.getMaxRows() < rows) sh.insertRowsAfter(sh.getMaxRows(), rows - sh.getMaxRows());
+  if (sh.getMaxColumns() < cols) sh.insertColumnsAfter(sh.getMaxColumns(), cols - sh.getMaxColumns());
 }
 function pad7(a) { a = (a || []).slice(0, 7); while (a.length < 7) a.push(""); return a; }
 
@@ -233,7 +242,7 @@ function solve(people, schema, R, cells, locked, target, dati) {
   });
 
   var best = null;
-  for (var run = 0; run < 120; run++) {
+  for (var run = 0; run < 300; run++) {
     var st = act.map(function (e) {
       var day = [], used = 0, lh = 0, clo = 0;
       for (var d = 0; d < 7; d++) {
@@ -283,7 +292,7 @@ function solve(people, schema, R, cells, locked, target, dati) {
       if (pick) put(pick, s); else miss.push(s);
     });
     // riparazione: scambi per coprire i turni rimasti
-    for (var pass = 0; pass < 2 && miss.length; pass++) {
+    for (var pass = 0; pass < 4 && miss.length; pass++) {
       var still = [];
       miss.forEach(function (s) {
         var done = false;
@@ -331,13 +340,14 @@ function solve(people, schema, R, cells, locked, target, dati) {
 /* ======================= SCRITTURA SETTIMANA ======================= */
 function writeWeek(people, cells, target, miss) {
   var sh = sheet(SH_WEEK);
+  ensureSize(sh, WEEK_FIRST + people.length + 3, 17);
   var last = Math.max(sh.getLastRow(), WEEK_FIRST);
   sh.getRange(WEEK_FIRST, 1, last - WEEK_FIRST + 1, 14).clearContent();
   var rows = [], formulas = [];
   people.forEach(function (e, i) {
     var r = WEEK_FIRST + i;
     rows.push([i + 1, e.ore, target[e.key], e.cognome, e.nome].concat(cells[e.key]));
-    formulas.push(["=ORE(F" + r + ":L" + r + ")", "=MAX(0,M" + r + "-C" + r + ")"]);
+    formulas.push([oreFormula(r), "=MAX(0,M" + r + "-C" + r + ")"]);
   });
   var n = people.length;
   sh.getRange(WEEK_FIRST, 6, n, 7).setNumberFormat("@");
@@ -411,6 +421,7 @@ function aggiornaLineare() {
     grid.push(blank()); bg.push(fill(WHITE)); bold.push(fill("normal"));
   }
   sh.clear();
+  ensureSize(sh, grid.length + 2, W);
   sh.getRange(1, 1, grid.length, W).setNumberFormat("@").setValues(grid).setBackgrounds(bg).setFontWeights(bold)
     .setHorizontalAlignment("center").setVerticalAlignment("middle").setFontSize(9);
   sh.getRange(1, 2, grid.length, 1).setHorizontalAlignment("left");
