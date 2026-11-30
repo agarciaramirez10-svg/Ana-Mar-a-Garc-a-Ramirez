@@ -349,13 +349,14 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
 "use strict";
 const DAYS=["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"];
 const DSH=["Lun","Mar","Mer","Gio","Ven","Sab","Dom"];
-const REPS=["Cucina","Front","Drive","Patate","Beverage","Sala"];
-const POS=["","Cucina","Front","Drive","Patate","Beverage","Sala"];
+const REPS=["Cucina","Front","Drive","Patate","Beverage","Sala","Multi Service"];
+const POS=["","Cucina","Front","Drive","Patate","Beverage","Sala","Multi Service"];
 const MROLES=["SHIFT APERTURA","ASSISTANT","SHIFT CHIUSURA","MANAGER"];
 const ABS=["R","FERIE","MALATTIA","R AUGURI","***"];
-const ACCEPT={Cucina:["Cucina"],Front:["Front","Drive","Sala"],Drive:["Drive","Front"],Sala:["Sala","Front"],Patate:["Patate"],Beverage:["Beverage"]};
+const ACCEPT={Cucina:["Cucina"],Front:["Front","Drive","Sala"],Drive:["Drive","Front"],Sala:["Sala","Front"],Patate:["Patate"],Beverage:["Beverage"],"Multi Service":["Multi Service"]};
 const repsOf=e=>String((e&&e.reparto)||"").split(/[,+\/]/).map(x=>x.trim()).filter(Boolean);
-const canDo=(e,r)=>{ if(!r)return true; const rs=repsOf(e); if(!rs.length||rs.includes("Polivalente"))return true; const acc=ACCEPT[r]||[r]; return rs.some(x=>acc.includes(x)); };
+const onlyMS=e=>{ const rs=repsOf(e); return rs.length>0&&rs.every(x=>x==="Multi Service"); };
+const canDo=(e,r)=>{ if(onlyMS(e)&&r!=="Multi Service")return false; if(!r)return true; const rs=repsOf(e); if(!rs.length||rs.includes("Polivalente"))return true; const acc=ACCEPT[r]||[r]; return rs.some(x=>acc.includes(x)); };
 const isMgr=e=>!!(e&&e.manager);
 const repLabel=e=>isMgr(e)?"Manager":repsOf(e).join(" + ");
 const posOf=(e,r,d)=>(r&&r.p&&r.p[d])||(isMgr(e)?"":repsOf(e)[0]||"");
@@ -637,11 +638,11 @@ function renderWeek(){
 }
 function stat(k,v,c,sm){return '<div class="stat"><div class="k">'+esc(k)+'</div><div class="v '+(c||"")+'">'+esc(v)+(sm?' <small>'+esc(sm)+'</small>':'')+'</div></div>';}
 
-const POSORD={Cucina:0,Front:1,Drive:2,Patate:3,Beverage:4,Sala:5};
+const POSORD={Cucina:0,Front:1,Drive:2,Patate:3,Beverage:4,Sala:5,"Multi Service":6};
 const MORD={"SHIFT APERTURA":0,"ASSISTANT":1,"SHIFT CHIUSURA":2,"MANAGER":3};
 function lineList(d,mgr){ const list=[]; for(const e of C.roster){ if(isMgr(e)!==!!mgr)continue; const r=W.rows[e.id]; if(!r)continue; const iv=parseCell(r.t[d]); if(iv.length)list.push({e,iv,t:r.t[d],pos:posOf(e,r,d)}); }
   list.sort((a,b)=>startOf(a.iv)-startOf(b.iv)||endOf(a.iv)-endOf(b.iv)||(POSORD[a.pos]??9)-(POSORD[b.pos]??9)); return list; }
-function peaks(d){ const L=lineList(d,false); return {pranzo:L.filter(it=>startOf(it.iv)<17).length, cena:L.filter(it=>endOf(it.iv)>17.5&&startOf(it.iv)<21).length}; }
+function peaks(d){ const L=lineList(d,false).filter(it=>it.pos!=="Multi Service"); return {pranzo:L.filter(it=>startOf(it.iv)<17).length, cena:L.filter(it=>endOf(it.iv)>17.5&&startOf(it.iv)<21).length}; }
 function mgrName(d,i){ return (W.mgr&&W.mgr[d]&&W.mgr[d][i])||""; }
 function dayMgr(d){ if(W.mgrRows&&Array.isArray(W.mgrRows[d]))return W.mgrRows[d]; return C.schema[d].mgr.map((m,i)=>({r:m.r,t:m.t,n:mgrName(d,i)})); }
 function setDayMgr(d,arr){ W.mgrRows=W.mgrRows||{}; W.mgrRows[d]=arr; saveW(); }
@@ -878,7 +879,7 @@ document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("pop").hidden)
 document.addEventListener("mousedown",ev=>{ if(!$("pop").hidden&&!ev.target.closest("#pop")&&!ev.target.closest(".cell")&&!ev.target.closest("[data-disp]"))closePop(); });
 
 /* schema */
-const POSORD2={Cucina:0,Front:1,Drive:2,Patate:3,Beverage:4,Sala:5,"":6};
+const POSORD2={Cucina:0,Front:1,Drive:2,Patate:3,Beverage:4,Sala:5,"Multi Service":6,"":7};
 function sortCrew(day){ day.crew.sort((a,b)=>{const x=parseCell(a.t),y=parseCell(b.t); if(!x.length||!y.length)return 0; return startOf(x)-startOf(y)||endOf(x)-endOf(y)||POSORD2[a.r||""]-POSORD2[b.r||""];}); }
 function sortMgr(day){ day.mgr.sort((a,b)=>{const x=parseCell(a.t),y=parseCell(b.t); if(!x.length||!y.length)return 0; return startOf(x)-startOf(y)||(MORD[a.r]??9)-(MORD[b.r]??9);}); }
 $("schemaDays").addEventListener("change",ev=>{ const i=ev.target; if(!i.dataset.k)return; const d=+i.dataset.d, k=i.dataset.k; const it=C.schema[d][k][+i.dataset.i]; const f=i.dataset.f;
