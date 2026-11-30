@@ -641,13 +641,16 @@ const POSORD={Cucina:0,Front:1,Drive:2,Patate:3,Beverage:4,Sala:5};
 const MORD={"SHIFT APERTURA":0,"ASSISTANT":1,"SHIFT CHIUSURA":2,"MANAGER":3};
 function lineList(d,mgr){ const list=[]; for(const e of C.roster){ if(isMgr(e)!==!!mgr)continue; const r=W.rows[e.id]; if(!r)continue; const iv=parseCell(r.t[d]); if(iv.length)list.push({e,iv,t:r.t[d],pos:posOf(e,r,d)}); }
   list.sort((a,b)=>startOf(a.iv)-startOf(b.iv)||endOf(a.iv)-endOf(b.iv)||(POSORD[a.pos]??9)-(POSORD[b.pos]??9)); return list; }
+function peaks(d){ const cov=weekCov(d); const mx=(a,b)=>{let m=0; for(let k=(a-H0)*2;k<(b-H0)*2;k++)m=Math.max(m,cov[k]||0); return m;}; return {pranzo:mx(11,15),cena:mx(18,22)}; }
 function mgrName(d,i){ return (W.mgr&&W.mgr[d]&&W.mgr[d][i])||""; }
 function dayMgr(d){ if(W.mgrRows&&Array.isArray(W.mgrRows[d]))return W.mgrRows[d]; return C.schema[d].mgr.map((m,i)=>({r:m.r,t:m.t,n:mgrName(d,i)})); }
 function setDayMgr(d,arr){ W.mgrRows=W.mgrRows||{}; W.mgrRows[d]=arr; saveW(); }
 function mgrLines(d){ return dayMgr(d).map((m,i)=>({lab:m.r,pos:m.n||"",t:m.t,iv:parseCell(m.t),i})); }
 function renderMgrPanel(){ const d=curDay, rows=dayMgr(d), MS=C.managers||[];
   const roles=[...new Set([...MROLES,...rows.map(m=>m.r)])];
-  let h='<div class="bar" style="justify-content:space-between"><h2>Manager di '+DAYS[d].toLowerCase()+' '+addD(fromIso(weekKey),d).getDate()+'</h2><span class="note">Non contano nelle ore della crew: sono solo informazione per la lineare.</span></div>';
+  const pk=peaks(d);
+  let h='<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+stat("Picco pranzo",String(pk.pranzo),"","crew 11–15")+stat("Picco cena",String(pk.cena),"","crew 18–22")+'</div>';
+  h+='<div class="bar" style="justify-content:space-between"><h2>Manager di '+DAYS[d].toLowerCase()+' '+addD(fromIso(weekKey),d).getDate()+'</h2><span class="note">Non contano nelle ore della crew: sono solo informazione per la lineare.</span></div>';
   rows.forEach((m,i)=>{ const iv=parseCell(m.t), a=iv[0]||[8,16.5];
     const names=[...new Set(["",...MS,m.n||""])];
     h+='<div class="srow" data-mr="'+i+'"><b style="width:18px">'+(i+1)+'</b>'+
@@ -690,10 +693,11 @@ function renderDay(){
 function shiftSelects(d,k,i,t){ const iv=parseCell(t); const a=iv[0]||[12,16];
   const at='data-d="'+d+'" data-k="'+k+'" data-i="'+i+'"';
   return '<td>'+timeSel('class="tm" '+at+' data-f="a1" aria-label="Entra"',a[0])+'</td><td>'+timeSel('class="tm" '+at+' data-f="b1" aria-label="Esce"',a[1])+'</td>'; }
-const DEFAULT_DEPLOY=["Cucina","Front","Cucina","Drive","Front","Patate","Cucina","Beverage","Front","Drive","Cucina","Front","Patate","Cucina","Front","Drive","Beverage","Cucina","Front","Front"];
+const OLD_DEPLOY="Cucina,Front,Cucina,Drive,Front,Patate,Cucina,Beverage,Front,Drive,Cucina,Front,Patate,Cucina,Front,Drive,Beverage,Cucina,Front,Front";
+const DEFAULT_DEPLOY=["Cucina","Front","Cucina","Front","Cucina","Front","Drive","Front","Cucina","Sala","Cucina","Front","Cucina","Front","Cucina","Front","Drive","Cucina","Front","Front"];
 function needFromSchema(){ return C.schema.map((day,d)=>{ const a=schemaCov(d); const out=[]; for(let i=0;i<NH;i++)out.push(Math.round((a[i*2]+a[i*2+1])/2)); return out; }); }
 function renderAuto(){
-  if(!C.need)C.need=needFromSchema(); if(!C.deploy)C.deploy=DEFAULT_DEPLOY.slice(); if(!C.autoLen)C.autoLen=4;
+  if(!C.need)C.need=needFromSchema(); if(!C.deploy||C.deploy.join(",")===OLD_DEPLOY)C.deploy=DEFAULT_DEPLOY.slice(); if(!C.autoLen)C.autoLen=4;
   $("deployRow").innerHTML=C.deploy.map((p,i)=>'<span class="deploy">'+(i+1)+'°<select data-dep="'+i+'" aria-label="Postazione '+(i+1)+'">'+POS.map(o=>'<option value="'+o+'"'+(o===p?" selected":"")+'>'+(o||"Qualsiasi")+'</option>').join("")+'</select></span>').join("");
   $("autoLen").innerHTML=[3,3.5,4,4.5,5,5.5,6].map(n=>'<option value="'+n+'"'+(+C.autoLen===n?" selected":"")+'>'+String(n).replace(".",",")+' ore</option>').join("");
   if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#needTable"))return;
@@ -1005,7 +1009,8 @@ function lineariBook(){
   for(let d=0;d<7;d++){
     const ws={}; let r=0; const H1=3, W2=H1+hrs.length; // A n°, B nome, C postazione, poi le ore
     const title=st({font:{name:F,sz:10,bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"4A6572"}},alignment:{horizontal:"left",vertical:"center"}});
-    for(let c=0;c<W2;c++)putCell(ws,r,c,c===0?"GIORNO: "+DAYS[d].toUpperCase()+" - "+dd(addD(mon,d)):"",title);
+    const pk=peaks(d);
+    for(let c=0;c<W2;c++)putCell(ws,r,c,c===0?"GIORNO: "+DAYS[d].toUpperCase()+" - "+dd(addD(mon,d))+"          Picco pranzo: "+pk.pranzo+"    Picco cena: "+pk.cena:"",title);
     const merges=[{s:{r:0,c:0},e:{r:0,c:W2-1}}]; r++;
     const grey=st({font:{name:F,sz:9,bold:true},fill:{fgColor:{rgb:"D9D9D9"}}});
     // intestazione manager con le ore
