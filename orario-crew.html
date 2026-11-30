@@ -204,6 +204,7 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
     <button role="tab" data-tab="day" aria-selected="false">Lineare del giorno</button>
     <button role="tab" data-tab="schema" aria-selected="false">Schema turni</button>
     <button role="tab" data-tab="staff" aria-selected="false">Personale</button>
+    <button role="tab" data-tab="arch" aria-selected="false">Archivio</button>
   </nav>
 
   <!-- SETTIMANA -->
@@ -216,6 +217,7 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
       </div>
       <div class="bar">
         <button class="btn primary" id="genBtn">Genera orario</button>
+        <button class="btn" id="saveWeekBtn">Salva settimana</button>
         <button class="btn" id="clearBtn">Svuota non bloccati</button>
         <button class="btn" id="unlockBtn">Sblocca tutto</button>
       </div>
@@ -226,6 +228,7 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
       <button class="btn" data-xls="blank" title="Solo i nomi, caselle vuote per le richieste">3 · Vuoto per richieste</button>
       <button class="btn" data-xls="lin" title="Il foglio orario di ogni giorno">Lineari del giorno</button>
     </div>
+    <div id="savedBox"></div>
     <div class="stats" id="stats"></div>
     <div id="gaps"></div>
     <div class="panel scroll"><table id="weekTable"></table></div>
@@ -239,7 +242,7 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
     </div>
     <div class="help">
       <div><b>1. Richieste (solo clic)</b><br>Tocca una casella: scegli R, Ferie, Malattia, *** o un turno del giorno. Quello che scegli resta fisso. Tocca il numero «Disp.» se qualcuno ha meno ore questa settimana.</div>
-      <div><b>2. Genera</b><br>Il programma prende i turni dello <b>Schema turni</b> di ogni giorno, nell'ordine di entrata e con la posizione (es. 8.30 cucina, 9 front…), e mette in ogni turno una persona di quel reparto. I manager vanno solo nei turni manager. Rispetta ore di contratto, riposi, 11 ore tra un turno e l'altro e distribuisce le chiusure.</div>
+      <div><b>2. Genera</b><br>Il programma prende i turni dello <b>Schema turni</b> di ogni giorno, nell'ordine di entrata e con la posizione (es. 8.30 cucina, 9 front…), e mette in ogni turno una persona di quel reparto. Rispetta ore di contratto, riposi, 11 ore tra un turno e l'altro e distribuisce le chiusure.</div>
       <div><b>3. Controlla ed esporta</b><br>Il riquadro rosso elenca i turni rimasti senza persona. «Lineare del giorno» mostra il foglio orario con i manager. «Esporta Excel» crea settimana + 7 lineari.</div>
     </div>
   </section>
@@ -262,19 +265,36 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
         <button class="btn" id="copyMonBtn">Copia lunedì su mar–gio</button>
       </div>
     </div>
-    <p class="note">La «lineare» tipo di ogni giorno: in che ordine entrano le persone, in quale posizione e quante per turno. Scegli gli orari dai menu (inizio → fine); per un turno spezzato usa la seconda coppia di orari. «Qualsiasi» = va bene chiunque. I turni manager vengono dati solo a chi è segnato come Manager nel Personale.</p>
+    <p class="note">La «lineare» tipo di ogni giorno: in che ordine entrano le persone, in quale posizione e quante per turno. Scegli gli orari dai menu (inizio → fine); per un turno spezzato usa la seconda coppia di orari. «Qualsiasi» = va bene chiunque. I turni manager servono solo come riferimento nella Lineare: lì scegli il nome del manager di ogni giorno.</p>
     <div id="schemaTot"></div>
     <div class="days" id="schemaDays"></div>
   </section>
 
   <!-- PERSONALE -->
+  <section class="section" id="tab-arch" hidden>
+    <div class="bar" style="justify-content:space-between">
+      <div class="bar"><h2>Archivio delle settimane</h2>
+        <button class="btn ghost" id="yPrev" aria-label="Anno precedente">◀</button><strong id="yLab" style="font-family:var(--f-disp);font-size:1.1rem"></strong><button class="btn ghost" id="yNext" aria-label="Anno successivo">▶</button></div>
+      <div class="bar"><button class="btn primary" id="yXls">Scarica tutto l'anno in Excel</button><button class="btn" id="yJson">Salva copia di sicurezza</button></div>
+    </div>
+    <p class="note">Ogni settimana resta salvata da sola mentre lavori. Quando l'orario è pronto premi «Salva settimana» nella scheda Settimana: diventa <b>definitiva</b> e il generatore non la cambia più. Una volta al mese premi «Salva copia di sicurezza» e conserva il file (anche su una chiavetta o per email): se il computer o il browser vengono cancellati, con «Carica copia dati» nel Personale ritrovi tutto.</p>
+    <div id="archInfo"></div>
+    <div class="panel scroll"><table id="archTable"></table></div>
+  </section>
+
   <section class="section" id="tab-staff" hidden>
     <div class="bar" style="justify-content:space-between">
       <h2>Personale e disponibilità</h2>
       <div class="bar"><button class="btn" id="bkSave">Salva copia dati</button><label class="btn" for="bkLoad">Carica copia dati</label><input type="file" id="bkLoad" accept=".json,application/json" hidden><button class="btn primary" id="addEmp">Aggiungi dipendente</button></div>
     </div>
-    <p class="note">Reparto: tocca uno o più reparti (es. Cucina + Front). Nessuno selezionato = va bene ovunque. <b>Manager</b>: riceve solo i turni manager e non conta nella crew. Turno min/max: quante ore può durare un turno (8 o più = può fare i doppi). Giorni max 6 = almeno 1 riposo. Disponibilità e turno fisso si scelgono dal menu di ogni giorno.</p>
+    <p class="note">Reparto: tocca uno o più reparti (es. Cucina + Front). Nessuno selezionato = va bene ovunque. Turno min/max: quante ore può durare un turno (8 o più = può fare i doppi). Giorni max 6 = almeno 1 riposo. Disponibilità e turno fisso si scelgono dal menu di ogni giorno.</p>
     <div class="panel scroll"><table class="ed" id="staffTable"></table></div>
+    <div class="guide">
+      <h2>Manager</h2>
+      <p class="note" style="margin:0">Solo i nomi. I manager non entrano nell'orario e non contano nelle ore: servono per scegliere, nella Lineare del giorno, chi fa Shift apertura, Assistant e Shift chiusura.</p>
+      <div class="chips" id="mgrList"></div>
+      <div class="custom"><input id="mgrName" placeholder="Nome e cognome del manager" style="font:500 14px var(--f-body);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);min-width:0;flex:1"><button class="btn primary" id="mgrAdd">Aggiungi manager</button></div>
+    </div>
     <div class="bar"><span class="note">Regole:</span>
       <label class="chk">Riposo minimo tra turni (ore) <input class="n" type="number" id="ruleRest" min="0" max="24" step="1" style="width:62px"></label>
       <label class="chk">Giorni lavorativi max <input class="n" type="number" id="ruleDays" min="1" max="7" step="1" style="width:62px"></label>
@@ -355,7 +375,7 @@ let weekKey=iso(addD(mondayOf(new Date()),7));
 let W={rows:{},disp:{},scoperti:[]};
 let db=null, unsubW=null, dirtyC=false, dirtyW=false, tC=null, tW=null;
 let curTab="week", curDay=0;
-try{const t=localStorage.getItem("oc_tab");if(["week","day","schema","staff"].includes(t))curTab=t;}catch(e){}
+try{const t=localStorage.getItem("oc_tab");if(["week","day","schema","staff","arch"].includes(t))curTab=t;}catch(e){}
 function row(id){ const r=W.rows[id]||(W.rows[id]={t:E7(),l:[false,false,false,false,false,false,false]}); if(!r.p)r.p=E7(); return r; }
 const target=e=>W.disp&&W.disp[e.id]!=null&&W.disp[e.id]!==""?+W.disp[e.id]:(+e.ore||0);
 const ordered=()=>[...C.roster.filter(isMgr),...C.roster.filter(e=>!isMgr(e))];
@@ -366,19 +386,27 @@ function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 function saveC(){ dirtyC=true; clearTimeout(tC); tC=setTimeout(async()=>{ const data=JSON.parse(JSON.stringify(C));
   if(db){ try{await db.doc("config/main").set(data);}catch(e){toast("Salvataggio non riuscito: "+(e.message||e.code));} } else lsSet("oc_config",data);
   dirtyC=false; },600); }
-function saveW(){ dirtyW=true; clearTimeout(tW); const key=weekKey, snap=JSON.parse(JSON.stringify(W)); tW=setTimeout(async()=>{ const data={rows:snap.rows,disp:snap.disp||{},scoperti:snap.scoperti||[],monday:key,updated:new Date().toISOString()};
+function saveW(){ dirtyW=true; clearTimeout(tW); const key=weekKey, snap=JSON.parse(JSON.stringify(W)); tW=setTimeout(async()=>{ const data={rows:snap.rows,disp:snap.disp||{},scoperti:snap.scoperti||[],saved:snap.saved||null,mgr:snap.mgr||{},monday:key,updated:new Date().toISOString()};
   if(db){ try{await db.doc("weeks/"+key).set(data);}catch(e){toast("Salvataggio non riuscito: "+(e.message||e.code));} } else lsSet("oc_week_"+key,data);
   dirtyW=false; },500); }
 async function loadWeek(key){ try{ if(db){const s=await db.doc("weeks/"+key).get(); return s.exists?s.data():null;} return lsGet("oc_week_"+key);}catch(e){return null;} }
 function setStatus(state,txt){ $("dot").className="dot "+state; $("statusTxt").textContent=txt; }
-function takeWeek(d){ W={rows:(d&&d.rows)||{},disp:(d&&d.disp)||{},scoperti:(d&&d.scoperti)||[]}; }
+function takeWeek(d){ W={rows:(d&&d.rows)||{},disp:(d&&d.disp)||{},scoperti:(d&&d.scoperti)||[],saved:(d&&d.saved)||null,mgr:(d&&d.mgr)||{}}; }
+async function loadAllWeeks(){ const out={};
+  if(db){ try{ const q=await db.collection("weeks").get(); q.docs.forEach(x=>{ if(x.exists)out[x.id]=x.data(); }); }catch(e){ toast("Archivio non leggibile: "+(e.message||e.code)); } }
+  else { try{ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k&&k.startsWith("oc_week_"))out[k.slice(8)]=lsGet(k);} }catch(e){} }
+  if(W&&Object.keys(W.rows).length)out[weekKey]=Object.assign({},out[weekKey]||{},{rows:W.rows,disp:W.disp,scoperti:W.scoperti,saved:W.saved,mgr:W.mgr});
+  return out; }
 function subscribeWeek(){
   if(unsubW){unsubW();unsubW=null;}
   takeWeek(null); renderAll();
   if(db){ unsubW=db.doc("weeks/"+weekKey).onSnapshot(s=>{ if(dirtyW)return; takeWeek(s.data()); renderAll(); },e=>setStatus("off","Settimana non caricata ("+e.code+")")); }
   else { takeWeek(lsGet("oc_week_"+weekKey)); renderAll(); }
 }
-function adopt(d){ C=Object.assign(defaultConfig(),d); if(!Array.isArray(C.schema)||C.schema.length!==7)C.schema=emptySchema(); C.schema.forEach(x=>{x.mgr=x.mgr||[];x.crew=x.crew||[];}); }
+function adopt(d){ C=Object.assign(defaultConfig(),d); if(!Array.isArray(C.schema)||C.schema.length!==7)C.schema=emptySchema(); C.schema.forEach(x=>{x.mgr=x.mgr||[];x.crew=x.crew||[];});
+  if(!Array.isArray(C.managers))C.managers=[];
+  const ms=C.roster.filter(e=>e.manager);
+  if(ms.length){ ms.forEach(e=>{const n=((e.cognome||"")+" "+(e.nome||"")).trim(); if(n&&!C.managers.includes(n))C.managers.push(n);}); C.roster=C.roster.filter(e=>!e.manager); setTimeout(saveC,0); } }
 async function boot(){
   renderAll();
   let api=null; try{ api=window.claude&&window.claude.use?await window.claude.use("db"):null; }catch(e){api=null;}
@@ -513,7 +541,7 @@ function renderGuide(){
   const req=Object.values(W.rows).reduce((a,r)=>a+r.l.filter(Boolean).length,0);
   const gen=Object.values(W.rows).some(r=>r.t.some((t,d)=>t&&!r.l[d]));
   const st=[
-    ["staff","Controlla il personale","Nomi, ore di contratto, reparto (Cucina, Front…) e chi è Manager. Si fa una volta sola.",nP?nP+" dipendenti"+(nM?", "+nM+" manager":""):"nessun dipendente",nP>0],
+    ["staff","Controlla il personale","Nomi, ore di contratto e reparto (Cucina, Front…) della crew. In fondo, i nomi dei manager. Si fa una volta sola.",nP?nP+" dipendenti"+((C.managers||[]).length?", "+C.managers.length+" manager":""):"nessun dipendente",nP>0],
     ["schema","Controlla i turni di ogni giorno","I turni che servono ogni giorno, in ordine di entrata. Già pronti: cambiali solo se serve.",nS?nS+" turni crew a settimana":"schema vuoto",nS>0],
     ["week","Segna le richieste","Scegli la settimana con ◀ ▶. Tocca le caselle di chi è in riposo, ferie o malattia.",req?req+" caselle segnate":"nessuna richiesta (va bene)",true],
     ["gen","Premi «Genera orario»","Il programma riempie tutte le altre caselle in pochi secondi. Puoi premerlo di nuovo per un'altra versione.",gen?"orario generato":"da fare",gen],
@@ -525,9 +553,9 @@ function renderGuide(){
   if(!nP||!nS){ $("startBox").innerHTML='<div class="start"><h2>Per iniziare</h2><p class="note" style="margin:0">Il programma è vuoto su questo dispositivo. '+(sample?'Carica il personale e lo schema turni di Faenza (settimana 30/11): poi potrai cambiare tutto.':'Se hai una copia dei dati (file .json salvato dal computer), caricala dalla scheda Personale con «Carica copia dati». Altrimenti aggiungi i dipendenti nella scheda Personale.')+'</p>'+(sample?'<button class="btn primary" id="loadSample">Carica i dati di Faenza</button>':'')+'</div>'; }
   else $("startBox").innerHTML="";
 }
-function renderAll(){ renderGuide(); renderTabs(); renderWeek(); renderDay(); renderSchema(); renderStaff(); }
+function renderAll(){ renderGuide(); try{renderSaved();renderMgr();}catch(e){} renderTabs(); renderWeek(); renderDay(); renderSchema(); renderStaff(); }
 function renderTabs(){ document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===curTab)));
-  ["week","day","schema","staff"].forEach(t=>{$("tab-"+t).hidden=t!==curTab;}); }
+  ["week","day","schema","staff","arch"].forEach(t=>{$("tab-"+t).hidden=t!==curTab;}); if(curTab==="arch")renderArch(); }
 
 function renderWeek(){
   const mon=fromIso(weekKey); $("weekLabel").textContent="Dal "+dm(mon)+" al "+dm(addD(mon,6));
@@ -579,9 +607,8 @@ const POSORD={Cucina:0,Front:1,Drive:2,Sala:3};
 const MORD={"SHIFT APERTURA":0,"ASSISTANT":1,"SHIFT CHIUSURA":2,"MANAGER":3};
 function lineList(d,mgr){ const list=[]; for(const e of C.roster){ if(isMgr(e)!==!!mgr)continue; const r=W.rows[e.id]; if(!r)continue; const iv=parseCell(r.t[d]); if(iv.length)list.push({e,iv,t:r.t[d],pos:posOf(e,r,d)}); }
   list.sort((a,b)=>startOf(a.iv)-startOf(b.iv)||endOf(a.iv)-endOf(b.iv)||(POSORD[a.pos]??9)-(POSORD[b.pos]??9)); return list; }
-function mgrLines(d){ const ml=lineList(d,true);
-  if(ml.length)return ml.map(it=>({lab:it.e.cognome+" "+it.e.nome,pos:it.pos||"Manager",t:it.t,iv:it.iv}));
-  return C.schema[d].mgr.map(m=>({lab:m.r,pos:"",t:m.t,iv:parseCell(m.t)})); }
+function mgrName(d,i){ return (W.mgr&&W.mgr[d]&&W.mgr[d][i])||""; }
+function mgrLines(d){ return C.schema[d].mgr.map((m,i)=>({lab:m.r,pos:mgrName(d,i),t:m.t,iv:parseCell(m.t),i})); }
 function renderDay(){
   const mon=fromIso(weekKey);
   $("dayPick").innerHTML=DSH.map((n,d)=>'<button data-day="'+d+'" aria-pressed="'+(d===curDay)+'">'+n+' '+addD(mon,d).getDate()+'</button>').join("");
@@ -592,7 +619,10 @@ function renderDay(){
   for(let hr=6;hr<30;hr++)h+='<th class="h" colspan="2">'+fH(hr)+'</th>';
   h+='</tr></thead><tbody><tr class="sep"><td colspan="'+cols+'">Manager</td></tr>';
   const bar=(iv,cl)=>{let s='';for(let k=k0;k<k1;k++){const hh=H0+k/2; const on=iv.some(([a,b])=>hh>=a&&hh<b); s+='<td class="slot'+(k%2?" half":"")+(on?" on "+cl:"")+'"></td>';} return s;};
-  mgrLines(d).forEach((m,i)=>{ h+='<tr class="mg"><td class="name">'+(i+1)+'  '+esc(m.lab)+(m.pos?'<span class="rep">'+esc(m.pos)+'</span>':'')+'</td><td class="t">'+esc(m.t)+'</td>'+bar(m.iv,"")+'</tr>'; });
+  const MS=C.managers||[];
+  mgrLines(d).forEach((m,i)=>{ const opts=[...new Set(["",...MS,m.pos].filter(x=>x!==undefined))];
+    h+='<tr class="mg"><td class="name">'+(i+1)+'  '+esc(m.lab)+' <select class="mgsel" data-mi="'+i+'" aria-label="Manager per '+esc(m.lab)+'" style="font:600 12px var(--f-body);margin-left:6px;padding:3px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)">'+opts.map(o=>'<option value="'+esc(o)+'"'+(o===m.pos?" selected":"")+'>'+(o?esc(o):(MS.length?"— scegli —":"aggiungi i nomi nel Personale"))+'</option>').join("")+'</select></td><td class="t">'+esc(m.t)+'</td>'+bar(m.iv,"")+'</tr>'; });
+  if(!C.schema[d].mgr.length)h+='<tr><td class="note" colspan="'+cols+'" style="padding:8px 10px">Nessun turno manager per questo giorno: aggiungili in «Schema turni».</td></tr>';
   h+='<tr class="sep"><td colspan="'+cols+'">Crew · '+list.length+' persone</td></tr>';
   if(!list.length)h+='<tr><td class="empty-state" colspan="'+cols+'">Nessun turno in questo giorno. Genera l\'orario dalla scheda «Settimana».</td></tr>';
   list.forEach((it,i)=>{ h+='<tr><td class="name">'+(i+1)+'  '+esc(it.e.cognome)+' '+esc(it.e.nome)+(it.pos?'<span class="rep">'+esc(it.pos)+'</span>':'')+'</td><td class="t">'+esc(it.t)+'</td>'+bar(it.iv,cls(it.t))+'</tr>'; });
@@ -650,7 +680,7 @@ function renderStaff(){
   h+='<th></th></tr></thead><tbody>';
   C.roster.forEach((e,i)=>{ const rs=repsOf(e);
     h+='<tr data-i="'+i+'"><td><input data-f="cognome" value="'+esc(e.cognome)+'" aria-label="Cognome"></td><td><input data-f="nome" value="'+esc(e.nome)+'" aria-label="Nome"></td>'+
-      '<td><div class="rtog">'+REPS.map(r=>'<button data-rep="'+r+'" aria-pressed="'+rs.includes(r)+'"'+(isMgr(e)?' disabled':'')+'>'+r+'</button>').join("")+'<button class="mg" data-mgr="1" aria-pressed="'+isMgr(e)+'">Manager</button></div></td>'+
+      '<td><div class="rtog">'+REPS.map(r=>'<button data-rep="'+r+'" aria-pressed="'+rs.includes(r)+'"'+(isMgr(e)?' disabled':'')+'>'+r+'</button>').join("")+'</div></td>'+
       '<td><select class="n" data-f="ore" aria-label="Ore contratto">'+numOpts(hrs,e.ore)+'</select></td>'+
       '<td><select class="n" data-f="min" aria-label="Turno minimo">'+numOpts(len,e.min)+'</select></td>'+
       '<td><select class="n" data-f="max" aria-label="Turno massimo">'+numOpts(len,e.max)+'</select></td>'+
@@ -680,6 +710,7 @@ $("prevW").onclick=()=>{weekKey=iso(addD(fromIso(weekKey),-7));subscribeWeek();}
 $("nextW").onclick=()=>{weekKey=iso(addD(fromIso(weekKey),7));subscribeWeek();};
 $("dayPick").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;curDay=+b.dataset.day;renderDay();});
 $("genBtn").onclick=async()=>{ if(!C.roster.length){toast("Aggiungi prima il personale");return;}
+  if(W.saved){toast("Questa settimana è salvata. Premi «Riapri per modifiche» se vuoi rigenerarla.");return;}
   const b=$("genBtn"); b.disabled=true; b.innerHTML='<span class="busy"></span> Calcolo…';
   await new Promise(r=>setTimeout(r,30));
   try{ await generate(); saveW(); renderAll(); toast(W.scoperti.length?"Orario generato: "+W.scoperti.length+" turni senza persona":"Orario generato: tutti i turni coperti"); }
@@ -782,7 +813,9 @@ async function saveFile(name,data,mime){
   try{ const url=URL.createObjectURL(new Blob([data],{type:mime})); const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000); toast("File salvato: "+name); }
   catch(e){ toast("Download non disponibile qui"); }
 }
-$("bkSave").onclick=async()=>{ const weeks={}; if(db){ const s=await loadWeek(weekKey); if(s)weeks[weekKey]=s; } else { try{ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k.startsWith("oc_week_"))weeks[k.slice(8)]=lsGet(k);} }catch(e){} if(!weeks[weekKey])weeks[weekKey]={rows:W.rows,disp:W.disp,scoperti:W.scoperti}; }
+async function backup(){ const weeks=await loadAllWeeks();
+  await saveFile("Orario_crew_copia_"+iso(new Date())+".json",JSON.stringify({version:1,config:C,weeks},null,1),"application/json"); }
+$("bkSave").onclick=async()=>{ const weeks=await loadAllWeeks();
   await saveFile("Orario_crew_dati_"+iso(new Date())+".json",JSON.stringify({version:1,config:C,weeks},null,1),"application/json"); };
 $("bkLoad").onchange=ev=>{ const f=ev.target.files&&ev.target.files[0]; if(!f)return; const rd=new FileReader();
   rd.onload=()=>{ try{ const j=JSON.parse(rd.result); if(!j.config||!Array.isArray(j.config.roster))throw new Error("file non valido");
@@ -849,7 +882,7 @@ function lineariBook(){
     const line=(lab,pos,t,iv,color)=>{ const nm=ST({font:{name:"Calibri",sz:10},alignment:{horizontal:"left",vertical:"center"}}), pl=ST({font:{name:"Calibri",sz:9}});
       putCell(ws,r,0,lab,nm); putCell(ws,r,1,pos,pl); putCell(ws,r,2,t,pl);
       marks(iv).forEach((m,j)=>putCell(ws,r,3+j,m,ST({font:{name:"Calibri",sz:10,bold:true,color:{rgb:"3D6FB6"}},fill:m?{fgColor:{rgb:color}}:undefined}))); r++; };
-    sec("MANAGER"); mgrLines(d).forEach((m,i)=>line((i+1)+"  "+m.lab,m.pos,m.t,m.iv,"D9EAD3"));
+    sec("MANAGER"); mgrLines(d).forEach((m,i)=>line((i+1)+"  "+m.lab+(m.pos?" – "+m.pos:""),"",m.t,m.iv,"D9EAD3"));
     sec("CREW"); lineList(d,false).forEach((it,i)=>line((i+1)+"  "+it.e.cognome+" "+it.e.nome,it.pos,it.t,it.iv,"C9DAF8"));
     ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:r-1,c:W2-1}}); ws["!merges"]=merges;
     ws["!cols"]=[{wch:26},{wch:13},{wch:14},...hrs.map(()=>({wch:3.6}))];
@@ -870,16 +903,73 @@ function fitPrint(out,orient){
     ent.content=enc.encode(x); ent.size=ent.content.length; });
   return CFB.write(cfb,{fileType:"zip",type:"array"});
 }
-document.querySelectorAll("[data-xls]").forEach(btn=>btn.addEventListener("click",async()=>{
-  if(typeof XLSX==="undefined"){toast("Libreria Excel non caricata (serve internet)");return;}
-  const mode=btn.dataset.xls; let wb, name;
+function withWeek(key,data,fn){ const oW=W, oK=weekKey; weekKey=key; takeWeek(data); try{ return fn(); } finally { W=oW; weekKey=oK; } }
+function isoWeek(d){ const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); const day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1)); return Math.ceil(((t-y0)/86400000+1)/7); }
+let archYear=fromIso(weekKey).getFullYear(), ARCH={};
+function weekInfo(k,w){ const rows=(w&&w.rows)||{}; let hrs=0,shifts=0,req=0;
+  for(const id in rows){ const r=rows[id]; (r.t||[]).forEach((t,d)=>{ const iv=parseCell(t); hrs+=hoursOf(iv); if(iv.length)shifts++; if(r.l&&r.l[d]&&t)req++; }); }
+  const st=w&&w.saved?"saved":shifts?"gen":req?"req":"empty"; return {hrs,shifts,st}; }
+async function renderArch(){
+  $("yLab").textContent=archYear; $("archInfo").innerHTML='<p class="note">Caricamento…</p>';
+  ARCH=await loadAllWeeks();
+  const mons=[]; for(let m=mondayOf(new Date(archYear,0,4));m.getFullYear()<=archYear&&!(m.getFullYear()===archYear&&false);m=addD(m,7)){ if(addD(m,3).getFullYear()!==archYear)break; mons.push(m); }
+  const lab={saved:['ok','✓ Salvata'],gen:['warn','Pronta, da salvare'],req:['bad','Solo richieste'],empty:['','Vuota']};
+  let nS=0,nG=0;
+  let h='<thead><tr><th>Sett.</th><th style="text-align:left">Dal – al</th><th>Stato</th><th>Ore programmate</th><th>Salvata il</th><th></th></tr></thead><tbody>';
+  mons.forEach(m=>{ const k=iso(m), w=ARCH[k], inf=weekInfo(k,w); if(inf.st==="saved")nS++; if(inf.st==="gen")nG++;
+    const cur=k===weekKey;
+    h+='<tr'+(cur?' style="background:var(--accent-soft)"':'')+'><td class="num">W'+isoWeek(m)+'</td><td class="name">'+dm(m)+' – '+dm(addD(m,6))+'</td>'+
+      '<td><span class="pill '+lab[inf.st][0]+'">'+lab[inf.st][1]+'</span></td><td class="num">'+(inf.hrs?inf.hrs.toFixed(1):'')+'</td>'+
+      '<td class="num">'+(w&&w.saved?esc(new Date(w.saved).toLocaleDateString("it-IT")):'')+'</td>'+
+      '<td><div class="bar" style="justify-content:flex-end;padding:4px 8px"><button class="btn" data-open="'+k+'">Apri</button>'+(inf.shifts?'<button class="btn" data-ax="full" data-k="'+k+'">Excel 1</button><button class="btn" data-ax="public" data-k="'+k+'">Excel 2</button>':'')+'</div></td></tr>'; });
+  $("archTable").innerHTML=h+'</tbody>';
+  $("archInfo").innerHTML='<div class="stats">'+stat("Settimane salvate",String(nS),nS?"ok":"")+stat("Da salvare",String(nG),nG?"warn":"ok","generate ma non salvate")+stat("Settimane nell'anno",String(mons.length),"")+'</div>';
+}
+function buildXls(mode){
+  let wb, name;
   if(mode==="lin"){ wb=lineariBook(); name="Lineari_"+weekKey+".xlsx"; }
   else { wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,weekSheet(mode),"Settimana");
     name=(mode==="full"?"Orario_completo_":mode==="public"?"Orario_personale_":"Orario_vuoto_richieste_")+weekKey+".xlsx"; }
-  let out=XLSX.write(wb,{bookType:"xlsx",type:"array",cellStyles:true,bookSST:true});
-  try{ out=fitPrint(out,mode==="lin"?"landscape":"portrait"); }catch(e){ console.warn("impostazione stampa non applicata",e); }
-  await saveFile(name,out,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  return {wb,name};
+}
+function writeXls(wb,orient){ let out=XLSX.write(wb,{bookType:"xlsx",type:"array",cellStyles:true,bookSST:true});
+  try{ out=fitPrint(out,orient); }catch(e){ console.warn("impostazione stampa non applicata",e); } return out; }
+const XMIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+document.querySelectorAll("[data-xls]").forEach(btn=>btn.addEventListener("click",async()=>{
+  if(typeof XLSX==="undefined"){toast("Libreria Excel non caricata (serve internet)");return;}
+  const mode=btn.dataset.xls; const {wb,name}=buildXls(mode);
+  await saveFile(name,writeXls(wb,mode==="lin"?"landscape":"portrait"),XMIME);
 }));
+/* manager */
+function renderMgr(){ const M=C.managers||[]; $("mgrList").innerHTML=M.length?M.map((n,i)=>'<button class="chip" data-mdel="'+i+'" title="Togli">'+esc(n)+' ×</button>').join(""):'<span class="note">Nessun manager inserito.</span>'; }
+$("mgrAdd").onclick=()=>{ const n=$("mgrName").value.trim(); if(!n)return; C.managers=C.managers||[]; if(!C.managers.includes(n))C.managers.push(n); $("mgrName").value=""; saveC(); renderAll(); };
+$("mgrName").addEventListener("keydown",ev=>{ if(ev.key==="Enter")$("mgrAdd").click(); });
+$("mgrList").addEventListener("click",ev=>{ const b=ev.target.closest("[data-mdel]"); if(!b)return;
+  if(!b.dataset.armed){ b.dataset.armed="1"; b.textContent="Togliere?"; setTimeout(()=>{ if(b.isConnected)renderMgr(); },3000); return; }
+  C.managers.splice(+b.dataset.mdel,1); saveC(); renderAll(); });
+$("dayTable").addEventListener("change",ev=>{ const sl=ev.target.closest(".mgsel"); if(!sl)return; W.mgr=W.mgr||{}; const d=curDay; W.mgr[d]=W.mgr[d]||[]; W.mgr[d][+sl.dataset.mi]=sl.value; saveW(); toast(sl.value?sl.value+" segnato per "+DAYS[d].toLowerCase():"Manager tolto"); });
+/* salva settimana */
+function renderSaved(){ $("saveWeekBtn").textContent=W.saved?"Riapri per modifiche":"Salva settimana";
+  $("savedBox").innerHTML=W.saved?'<div class="okbox"><b>✓ Settimana salvata</b> il '+esc(new Date(W.saved).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"}))+'. È definitiva: il generatore non cambia nessuna casella. Puoi ancora toccare una casella per correggerla.</div>':""; }
+$("saveWeekBtn").onclick=()=>{
+  if(W.saved){ W.saved=null; saveW(); renderAll(); toast("Settimana riaperta: puoi rigenerarla o modificarla"); return; }
+  const any=Object.values(W.rows).some(r=>r.t.some(Boolean)); if(!any){toast("La settimana è vuota: genera prima l'orario");return;}
+  for(const id in W.rows){ const r=W.rows[id]; for(let d=0;d<7;d++) if(r.t[d])r.l[d]=true; }
+  W.saved=new Date().toISOString(); saveW(); renderAll(); toast("Settimana del "+dm(fromIso(weekKey))+" salvata nell'archivio"); };
+/* archivio */
+$("yPrev").onclick=()=>{archYear--;renderArch();};
+$("yNext").onclick=()=>{archYear++;renderArch();};
+$("yJson").onclick=backup;
+$("archTable").addEventListener("click",async ev=>{ const o=ev.target.closest("[data-open]"), x=ev.target.closest("[data-ax]");
+  if(o){ weekKey=o.dataset.open; curTab="week"; try{localStorage.setItem("oc_tab","week");}catch(e){} subscribeWeek(); window.scrollTo({top:0,behavior:"smooth"}); return; }
+  if(x){ if(typeof XLSX==="undefined"){toast("Libreria Excel non caricata (serve internet)");return;}
+    const k=x.dataset.k, mode=x.dataset.ax; const {wb,name}=withWeek(k,ARCH[k],()=>buildXls(mode)); await saveFile(name,writeXls(wb,"portrait"),XMIME); } });
+$("yXls").onclick=async()=>{ if(typeof XLSX==="undefined"){toast("Libreria Excel non caricata (serve internet)");return;}
+  const all=await loadAllWeeks(); const wb=XLSX.utils.book_new(); let n=0;
+  Object.keys(all).filter(k=>k.startsWith(String(archYear))||fromIso(k).getFullYear()===archYear).sort().forEach(k=>{ const inf=weekInfo(k,all[k]); if(!inf.shifts)return;
+    const m=fromIso(k); const ws=withWeek(k,all[k],()=>weekSheet("full")); XLSX.utils.book_append_sheet(wb,ws,"W"+isoWeek(m)+" "+String(m.getDate()).padStart(2,"0")+"-"+String(m.getMonth()+1).padStart(2,"0")); n++; });
+  if(!n){toast("Nessuna settimana con turni nel "+archYear);return;}
+  await saveFile("Archivio_orari_"+archYear+".xlsx",writeXls(wb,"portrait"),XMIME); };
 
 let tt=null; function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500);}
 boot();
