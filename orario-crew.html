@@ -652,7 +652,7 @@ function renderDay(){
   const list=lineList(d,false);
   const cols=1+(k1-k0);
   let h='<thead><tr><th style="text-align:left;position:sticky;left:0;background:var(--panel);z-index:2">GIORNO: '+esc(DAYS[d].toUpperCase())+' - '+dd(addD(mon,d))+'</th>';
-  for(let hr=6;hr<30;hr++)h+='<th class="h" colspan="2">'+fH(hr)+'</th>';
+  for(let hr=6;hr<30;hr++)h+='<th class="h" colspan="2">'+(hr>24?hr-24:hr)+'</th>';
   h+='</tr></thead><tbody><tr class="sep"><td colspan="'+cols+'">Manager</td></tr>';
   const bar=(iv,cl)=>{let s='';for(let k=k0;k<k1;k++){const hh=H0+k/2; const on=iv.some(([a,b])=>hh>=a&&hh<b); s+='<td class="slot'+(k%2?" half":"")+(on?" on "+cl:"")+'"></td>';} return s;};
   const ML=mgrLines(d);
@@ -960,25 +960,35 @@ function weekSheet(mode){
   ws["!margins"]={left:0.25,right:0.25,top:0.4,bottom:0.4,header:0.2,footer:0.2};
   return ws;
 }
+const hourLab=h=>String(h>24?h-24:h);
 function lineariBook(){
   const mon=fromIso(weekKey); const wb=XLSX.utils.book_new();
-  const hrs=[]; for(let hr=H0;hr<H0+NH;hr++)hrs.push(fH(hr));
-  const marks=iv=>hrs.map((_,j)=>{const h=H0+j; const full=iv.some(([s,e])=>s<=h&&e>=h+1), part=iv.some(([s,e])=>s<h+1&&e>h); return full?"—":part?"-":"";});
+  const hrs=[]; for(let hr=H0;hr<H0+NH;hr++)hrs.push(hr);
+  const marks=iv=>hrs.map(h=>{ const full=iv.some(([s,e])=>s<=h&&e>=h+1), part=iv.some(([s,e])=>s<h+1&&e>h); return full?"—":part?"-":"";});
+  const F="Calibri", thin={style:"thin",color:{rgb:"000000"}}, B={top:thin,bottom:thin,left:thin,right:thin};
+  const st=(o)=>Object.assign({font:{name:F,sz:9},alignment:{horizontal:"center",vertical:"center"},border:B},o||{});
   for(let d=0;d<7;d++){
-    const ws={}; let r=0; const W2=2+hrs.length;
-    const hd=ST({font:{name:"Calibri",sz:10,bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"4A6572"}},alignment:{horizontal:"left",vertical:"center"}});
-    for(let c=0;c<W2;c++)putCell(ws,r,c,c===0?"GIORNO: "+DAYS[d].toUpperCase()+" - "+dd(addD(mon,d)):"",hd);
+    const ws={}; let r=0; const H1=3, W2=H1+hrs.length; // A n°, B nome, C postazione, poi le ore
+    const title=st({font:{name:F,sz:10,bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"4A6572"}},alignment:{horizontal:"left",vertical:"center"}});
+    for(let c=0;c<W2;c++)putCell(ws,r,c,c===0?"GIORNO: "+DAYS[d].toUpperCase()+" - "+dd(addD(mon,d)):"",title);
     const merges=[{s:{r:0,c:0},e:{r:0,c:W2-1}}]; r++;
-    const sec=(lab)=>{ const g=ST({font:{name:"Calibri",sz:10,bold:true},fill:{fgColor:{rgb:"D9D9D9"}}}); putCell(ws,r,0,lab,g); putCell(ws,r,1,"",g); hrs.forEach((h,j)=>putCell(ws,r,2+j,h,g)); r++; };
-    const line=(lab,pos,t,iv,color)=>{ const nm=ST({font:{name:"Calibri",sz:10},alignment:{horizontal:"left",vertical:"center"}}), pl=ST({font:{name:"Calibri",sz:9}});
-      putCell(ws,r,0,lab,nm); putCell(ws,r,1,pos,pl);
-      marks(iv).forEach((m,j)=>putCell(ws,r,2+j,m,ST({font:{name:"Calibri",sz:10,bold:true,color:{rgb:"3D6FB6"}},fill:m?{fgColor:{rgb:color}}:undefined}))); r++; };
-    sec("MANAGER"); mgrLines(d).forEach((m,i)=>line((i+1)+"  "+m.lab+(m.pos?" – "+m.pos:""),"",m.t,m.iv,"D9EAD3"));
-    sec("CREW"); lineList(d,false).forEach((it,i)=>line((i+1)+"  "+it.e.cognome+" "+it.e.nome,it.pos,it.t,it.iv,"C9DAF8"));
-    const nt=(W.note&&W.note[d])||""; if(nt){ r++; putCell(ws,r,0,"NOTE: "+nt,ST({font:{name:"Calibri",sz:12,bold:true},alignment:{horizontal:"left",vertical:"top",wrapText:true},border:{}})); merges.push({s:{r,c:0},e:{r,c:W2-1}}); r++; }
+    const grey=st({font:{name:F,sz:9,bold:true},fill:{fgColor:{rgb:"D9D9D9"}}});
+    // intestazione manager con le ore
+    putCell(ws,r,0,"MANAGER",grey); putCell(ws,r,1,"",grey); putCell(ws,r,2,"",grey); merges.push({s:{r,c:0},e:{r,c:2}});
+    hrs.forEach((h,j)=>putCell(ws,r,H1+j,Number(hourLab(h)),st({font:{name:F,sz:9,bold:true},fill:{fgColor:{rgb:"D9D9D9"}}}))); r++;
+    const row=(n,name,pos,iv,color)=>{ putCell(ws,r,0,n,st({font:{name:F,sz:9}})); putCell(ws,r,1,name,st({font:{name:F,sz:9},alignment:{horizontal:"left",vertical:"center"}}));
+      putCell(ws,r,2,pos,st({font:{name:F,sz:7,italic:true},alignment:{horizontal:"left",vertical:"center"}}));
+      marks(iv).forEach((m,j)=>putCell(ws,r,H1+j,m,st({font:{name:F,sz:10,bold:true,color:{rgb:"3D6FB6"}},fill:m?{fgColor:{rgb:color}}:undefined}))); r++; };
+    mgrLines(d).forEach((m,i)=>row(i+1,m.lab+(m.pos?" – "+m.pos:""),"",m.iv,"D9EAD3"));
+    // riga CREW
+    putCell(ws,r,0,"CREW",grey); putCell(ws,r,1,"",grey); putCell(ws,r,2,"",grey); merges.push({s:{r,c:0},e:{r,c:2}});
+    hrs.forEach((h,j)=>putCell(ws,r,H1+j,"",st())); r++;
+    lineList(d,false).forEach((it,i)=>row(i+1,it.e.cognome+" "+it.e.nome,it.pos,it.iv,"C9DAF8"));
+    const nt=(W.note&&W.note[d])||""; if(nt){ r++; putCell(ws,r,0,"NOTE: "+nt,ST({font:{name:F,sz:12,bold:true},alignment:{horizontal:"left",vertical:"top",wrapText:true},border:{}})); merges.push({s:{r,c:0},e:{r,c:W2-1}}); r++; }
     ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:r-1,c:W2-1}}); ws["!merges"]=merges;
-    ws["!cols"]=[{wch:30},{wch:11},...hrs.map(()=>({wch:3.6}))];
-    ws["!margins"]={left:0.2,right:0.2,top:0.3,bottom:0.3,header:0.1,footer:0.1};
+    ws["!cols"]=[{wch:3},{wch:22},{wch:7},...hrs.map(()=>({wch:3.3}))];
+    const rh=[{hpt:15}]; for(let i=1;i<r;i++)rh.push({hpt:15}); ws["!rows"]=rh;
+    ws["!margins"]={left:0.2,right:0.2,top:0.6,bottom:0.4,header:0.2,footer:0.2};
     XLSX.utils.book_append_sheet(wb,ws,DSH[d]+" "+addD(mon,d).getDate());
   }
   return wb;
@@ -1030,7 +1040,7 @@ const XMIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 document.querySelectorAll("[data-xls]").forEach(btn=>btn.addEventListener("click",async()=>{
   if(typeof XLSX==="undefined"){toast("Libreria Excel non caricata (serve internet)");return;}
   const mode=btn.dataset.xls; const {wb,name}=buildXls(mode);
-  await saveFile(name,writeXls(wb,mode==="lin"?"landscape":"portrait"),XMIME);
+  await saveFile(name,writeXls(wb,"portrait"),XMIME);
 }));
 /* manager */
 function renderMgr(){ const M=C.managers||[]; $("mgrList").innerHTML=M.length?M.map((n,i)=>'<button class="chip" data-mdel="'+i+'" title="Togli">'+esc(n)+' ×</button>').join(""):'<span class="note">Nessun manager inserito.</span>'; }
