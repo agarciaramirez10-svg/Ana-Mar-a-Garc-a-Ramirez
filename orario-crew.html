@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <style>
 /* Layout: barra strumenti in alto, schede (Settimana / Giorno / Personale / Fabbisogno), tabelle a scorrimento orizzontale */
 :root{
@@ -199,8 +199,13 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
         <button class="btn primary" id="genBtn">Genera orario</button>
         <button class="btn" id="clearBtn">Svuota non bloccati</button>
         <button class="btn" id="unlockBtn">Sblocca tutto</button>
-        <button class="btn" id="xlsBtn">Esporta Excel</button>
       </div>
+    </div>
+    <div class="bar"><span class="note" style="font-weight:600">Excel da stampare:</span>
+      <button class="btn" data-xls="full" title="Con contratto, disponibili, programmate e straordinario">1 · Completo</button>
+      <button class="btn" data-xls="public" title="Solo nomi e turni, da appendere in bacheca">2 · Da pubblicare</button>
+      <button class="btn" data-xls="blank" title="Solo i nomi, caselle vuote per le richieste">3 · Vuoto per richieste</button>
+      <button class="btn" data-xls="lin" title="Il foglio orario di ogni giorno">Lineari del giorno</button>
     </div>
     <div class="stats" id="stats"></div>
     <div id="gaps"></div>
@@ -740,32 +745,95 @@ $("bkLoad").onchange=ev=>{ const f=ev.target.files&&ev.target.files[0]; if(!f)re
       if(ws[weekKey])takeWeek(ws[weekKey]); renderAll(); toast("Dati caricati: "+C.roster.length+" dipendenti"); }
     catch(e){ toast("Non riesco a leggere il file: "+e.message); } ev.target.value=""; };
   rd.readAsText(f); };
-$("xlsBtn").onclick=async()=>{
-  if(typeof XLSX==="undefined"){toast("Libreria Excel non caricata (serve internet)");return;}
-  const mon=fromIso(weekKey); const wb=XLSX.utils.book_new();
-  const aoa=[["SETTIMANA DAL "+dm(mon)+" AL "+dm(addD(mon,6))],
-    ["","","","","",...DAYS.map((n,d)=>addD(mon,d).getDate()),"",""],
-    ["n° DIP.","CONTRA","DISPONIBILE","Cognome","Nome",...DAYS,"PROGRAMMATE","STRAORDINARIO"]];
+/* ---------- Excel da stampare ---------- */
+const BD={style:"thin",color:{rgb:"000000"}};
+const BORD={top:BD,bottom:BD,left:BD,right:BD};
+const ST=(o)=>Object.assign({font:{name:"Arial",sz:10,bold:true},alignment:{horizontal:"center",vertical:"center",wrapText:true},border:BORD},o||{});
+function cellAddr(r,c){ return XLSX.utils.encode_cell({r,c}); }
+function putCell(ws,r,c,v,style,fmt){ const cell={v:v==null?"":v,t:typeof v==="number"?"n":"s",s:style}; if(fmt)cell.z=fmt; ws[cellAddr(r,c)]=cell; }
+function crewList(){ return C.roster.filter(e=>!isMgr(e)); }
+function shiftText(t){ return String(t||"").replace(/\s+(?=\d{1,2}(?:[.:]\d{2})?\/)/g,"\n"); }
+function weekSheet(mode){
+  const mon=fromIso(weekKey), ws={}, full=mode!=="public", blank=mode==="blank";
+  const people=crewList(); const c0=full?3:0; // colonna del cognome
+  const lastC=full?13:8;
+  const title="SETTIMANA DAL "+dm(mon)+" AL "+dm(addD(mon,6));
+  const titleS=ST({font:{name:"Arial",sz:14,bold:true},fill:{fgColor:{rgb:"D9D9D9"}},border:{top:{style:"medium"},bottom:{style:"medium"},left:{style:"medium"},right:{style:"medium"}}});
+  for(let c=c0;c<=c0+8;c++)putCell(ws,0,c,c===c0?title:"",titleS);
+  const merges=[{s:{r:0,c:c0},e:{r:0,c:c0+8}}];
+  const small=ST({font:{name:"Arial",sz:8,bold:true,underline:true},border:{}});
+  const head=ST({font:{name:"Arial",sz:8,bold:true}});
+  for(let d=0;d<7;d++){ putCell(ws,1,c0+2+d,addD(mon,d).getDate(),small); }
+  const heads=full?["n° DIP.","CONTRA","DISPONIBILE","Cognome","Nome",...DAYS,"PROGRAMMATE","STRAORDINARIO"]:["Cognome","Nome",...DAYS];
+  heads.forEach((h,c)=>putCell(ws,2,c,h,head));
+  const name=ST({font:{name:"Arial",sz:10,bold:true}}), num=ST({font:{name:"Arial",sz:8,bold:false}}), shift=ST({font:{name:"Arial",sz:10,bold:true}}), shiftSmall=ST({font:{name:"Arial",sz:8,bold:true}});
+  const grey=ST({font:{name:"Arial",sz:10,bold:true},fill:{fgColor:{rgb:"D9D9D9"}}});
   let tc=0,td=0,tp=0,ts=0;
-  ordered().forEach((e,i)=>{ const r=W.rows[e.id]||{t:E7(),p:E7()}; let p=0; for(let d=0;d<7;d++)p+=hoursOf(parseCell(r.t[d])); const tg=target(e), s=Math.max(0,p-tg); tc+=+e.ore||0; td+=tg; tp+=p; ts+=s;
-    aoa.push([i+1,+e.ore||0,tg,e.cognome,e.nome,...r.t.map((x,d)=>{const pos=parseCell(x).length?posOf(e,r,d):""; return (x||"")+(pos?" ("+pos+")":"");}),+p.toFixed(1),+s.toFixed(1)]); });
-  aoa.push(["CONTR./DISP.",tc,td,"","","","","","","","","",+tp.toFixed(2),+ts.toFixed(2)]);
-  const ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=[{wch:7},{wch:7},{wch:11},{wch:14},{wch:13},...Array(7).fill({wch:20}),{wch:13},{wch:14}];
-  ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:13}}];
-  XLSX.utils.book_append_sheet(wb,ws,"Settimana");
+  people.forEach((e,i)=>{ const r=3+i, rw=W.rows[e.id]||{t:E7()}; let p=0; for(let d=0;d<7;d++)p+=hoursOf(parseCell(rw.t[d]));
+    const tg=target(e); if(blank)p=0; const st=Math.max(0,p-tg); tc+=+e.ore||0; td+=tg; tp+=p; ts+=st;
+    let c=0;
+    if(full){ putCell(ws,r,0,i+1,ST({font:{name:"Arial",sz:9,bold:true},alignment:{horizontal:"right",vertical:"bottom"}})); putCell(ws,r,1,+e.ore||0,num); putCell(ws,r,2,tg,num); c=3; }
+    putCell(ws,r,c,e.cognome,name); putCell(ws,r,c+1,e.nome,name);
+    for(let d=0;d<7;d++){ const tx=blank?"":shiftText(rw.t[d]); const long=tx.includes("\n")||tx.length>11; putCell(ws,r,c+2+d,tx,long?shiftSmall:shift); }
+    if(full){ putCell(ws,r,12,p,name,"0.0"); putCell(ws,r,13,st,st>0?grey:name,"0.0"); }
+  });
+  const end=3+people.length;
+  if(full){
+    putCell(ws,end,1,"CONTR.",ST({font:{name:"Arial",sz:7,bold:true}})); putCell(ws,end,2,"DISP.",ST({font:{name:"Arial",sz:7,bold:true}}));
+    putCell(ws,end+1,1,tc,ST({font:{name:"Arial",sz:12,bold:true}})); putCell(ws,end+1,2,td,ST({font:{name:"Arial",sz:12,bold:true}}));
+    putCell(ws,end,12,tp,ST({font:{name:"Arial",sz:12,bold:true}}),"0.00"); putCell(ws,end,13,ts,ST({font:{name:"Arial",sz:12,bold:true}}),"0.00");
+  }
+  ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:end+(full?1:0),c:lastC}});
+  ws["!merges"]=merges;
+  ws["!cols"]=full?[{wch:5},{wch:7},{wch:10},{wch:13},{wch:12},...Array(7).fill({wch:11}),{wch:12},{wch:13}]:[{wch:15},{wch:14},...Array(7).fill({wch:12})];
+  const rows=[{hpt:26},{hpt:12},{hpt:16}]; people.forEach(()=>rows.push({hpt:26})); ws["!rows"]=rows;
+  ws["!margins"]={left:0.25,right:0.25,top:0.4,bottom:0.4,header:0.2,footer:0.2};
+  return ws;
+}
+function lineariBook(){
+  const mon=fromIso(weekKey); const wb=XLSX.utils.book_new();
   const hrs=[]; for(let hr=H0;hr<H0+NH;hr++)hrs.push(fH(hr));
   const marks=iv=>hrs.map((_,j)=>{const h=H0+j; const full=iv.some(([s,e])=>s<=h&&e>=h+1), part=iv.some(([s,e])=>s<h+1&&e>h); return full?"—":part?"-":"";});
   for(let d=0;d<7;d++){
-    const a=[["GIORNO: "+DAYS[d].toUpperCase()+" - "+dd(addD(mon,d))],["MANAGER","","",...hrs]];
-    mgrLines(d).forEach((m,i)=>a.push([(i+1)+" "+m.lab,m.pos,m.t,...marks(m.iv)]));
-    a.push(["CREW"]);
-    lineList(d,false).forEach((it,i)=>a.push([(i+1)+" "+it.e.cognome+" "+it.e.nome,it.pos,it.t,...marks(it.iv)]));
-    const s=XLSX.utils.aoa_to_sheet(a); s["!cols"]=[{wch:28},{wch:14},{wch:16},...hrs.map(()=>({wch:3.5}))];
-    XLSX.utils.book_append_sheet(wb,s,DSH[d]+" "+addD(mon,d).getDate());
+    const ws={}; let r=0; const W2=3+hrs.length;
+    const hd=ST({font:{name:"Calibri",sz:10,bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"4A6572"}},alignment:{horizontal:"left",vertical:"center"}});
+    for(let c=0;c<W2;c++)putCell(ws,r,c,c===0?"GIORNO: "+DAYS[d].toUpperCase()+" - "+dd(addD(mon,d)):"",hd);
+    const merges=[{s:{r:0,c:0},e:{r:0,c:W2-1}}]; r++;
+    const sec=(lab)=>{ const g=ST({font:{name:"Calibri",sz:10,bold:true},fill:{fgColor:{rgb:"D9D9D9"}}}); putCell(ws,r,0,lab,g); putCell(ws,r,1,"",g); putCell(ws,r,2,"",g); hrs.forEach((h,j)=>putCell(ws,r,3+j,h,g)); r++; };
+    const line=(lab,pos,t,iv,color)=>{ const nm=ST({font:{name:"Calibri",sz:10},alignment:{horizontal:"left",vertical:"center"}}), pl=ST({font:{name:"Calibri",sz:9}});
+      putCell(ws,r,0,lab,nm); putCell(ws,r,1,pos,pl); putCell(ws,r,2,t,pl);
+      marks(iv).forEach((m,j)=>putCell(ws,r,3+j,m,ST({font:{name:"Calibri",sz:10,bold:true,color:{rgb:"3D6FB6"}},fill:m?{fgColor:{rgb:color}}:undefined}))); r++; };
+    sec("MANAGER"); mgrLines(d).forEach((m,i)=>line((i+1)+"  "+m.lab,m.pos,m.t,m.iv,"D9EAD3"));
+    sec("CREW"); lineList(d,false).forEach((it,i)=>line((i+1)+"  "+it.e.cognome+" "+it.e.nome,it.pos,it.t,it.iv,"C9DAF8"));
+    ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:r-1,c:W2-1}}); ws["!merges"]=merges;
+    ws["!cols"]=[{wch:26},{wch:13},{wch:14},...hrs.map(()=>({wch:3.6}))];
+    ws["!margins"]={left:0.2,right:0.2,top:0.3,bottom:0.3,header:0.1,footer:0.1};
+    XLSX.utils.book_append_sheet(wb,ws,DSH[d]+" "+addD(mon,d).getDate());
   }
-  const out=XLSX.write(wb,{bookType:"xlsx",type:"array"});
-  await saveFile("Orari_crew_"+weekKey+".xlsx",out,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-};
+  return wb;
+}
+function fitPrint(out,orient){
+  const CFB=XLSX.CFB; const cfb=CFB.read(new Uint8Array(out),{type:"array"});
+  const dec=new TextDecoder(), enc=new TextEncoder();
+  cfb.FullPaths.forEach((p,i)=>{ if(!/xl\/worksheets\/sheet\d+\.xml$/.test(p))return; const ent=cfb.FileIndex[i];
+    let x=dec.decode(ent.content);
+    x=x.replace(/(<worksheet[^>]*>)/,'$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+    const ps='<pageSetup paperSize="9" orientation="'+orient+'" fitToWidth="1" fitToHeight="1"/>';
+    if(/<pageMargins[^>]*\/>/.test(x))x=x.replace(/(<pageMargins[^>]*\/>)/,'<printOptions horizontalCentered="1"/>$1'+ps);
+    else x=x.replace(/(<ignoredErrors|<\/worksheet>)/,ps+'$1');
+    ent.content=enc.encode(x); ent.size=ent.content.length; });
+  return CFB.write(cfb,{fileType:"zip",type:"array"});
+}
+document.querySelectorAll("[data-xls]").forEach(btn=>btn.addEventListener("click",async()=>{
+  if(typeof XLSX==="undefined"){toast("Libreria Excel non caricata (serve internet)");return;}
+  const mode=btn.dataset.xls; let wb, name;
+  if(mode==="lin"){ wb=lineariBook(); name="Lineari_"+weekKey+".xlsx"; }
+  else { wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,weekSheet(mode),"Settimana");
+    name=(mode==="full"?"Orario_completo_":mode==="public"?"Orario_personale_":"Orario_vuoto_richieste_")+weekKey+".xlsx"; }
+  let out=XLSX.write(wb,{bookType:"xlsx",type:"array",cellStyles:true,bookSST:true});
+  try{ out=fitPrint(out,mode==="lin"?"landscape":"portrait"); }catch(e){ console.warn("impostazione stampa non applicata",e); }
+  await saveFile(name,out,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}));
 
 let tt=null; function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500);}
 boot();
