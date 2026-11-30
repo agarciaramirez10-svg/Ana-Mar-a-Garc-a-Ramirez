@@ -388,7 +388,8 @@ function parseAvail(t){
   const m=t.match(/^(\d{1,2}(?:[.:]\d{1,2})?)?\s*-\s*(\d{1,2}(?:[.:]\d{1,2})?)?$/); if(!m)return [0,48];
   let a=m[1]?pT(m[1]):0, b=m[2]?pT(m[2]):48; if(m[1]&&a<H0)a+=24; if(m[2]&&b<=a)b+=24; return [a,b];
 }
-function cls(t){ const iv=parseCell(t); if(!iv.length){ if(!t)return "empty"; return /^R\b|^R$/i.test(String(t).trim())?"r":"x"; }
+function evIv(id,d){ const r=W.rows[id]; const t=r&&r.ev&&r.ev[d]; if(!t)return null; const m=t.match(/([\d.]+)-([\d.]+)/); if(!m)return null; let a=pT(m[1]),b=pT(m[2]); if(a<6)a+=24; if(b<=a)b+=24; return [a,b]; }
+function cls(t){ const iv=parseCell(t); if(!iv.length){ if(!t)return "empty"; if(/^\((CORSO|VISITA)/i.test(String(t).trim()))return "s"; return /^R\b|^R$/i.test(String(t).trim())?"r":"x"; }
   const s=iv[0][0]; return s<11?"m":s<16?"p":s<20?"s":"n"; }
 const timeSel=(attrs,val,blank)=>'<select '+attrs+'>'+(blank!=null?'<option value="">'+blank+'</option>':'')+TIMES.map(h=>'<option value="'+h+'"'+(val!=null&&Math.abs(val-h)<0.01?" selected":"")+'>'+fH(h)+'</option>').join("")+'</select>';
 
@@ -500,6 +501,7 @@ async function generate(){
     for(const x of st)x.day.forEach((v,d)=>{ if(v&&v.iv.length)byDay[d].push({st:startOf(v.iv),en:endOf(v.iv),k:kOf(x.e)}); });
     const order=open.map(s=>({s,k:(s.mgr?0:1)*10000+(s.L>=7?0:1)*1000+(s.en>=26?0:s.en>=24?1:2)*100+Math.random()*100})).sort((a,b)=>a.k-b.k).map(o=>o.s);
     const elig=(x,s)=>{ const e=x.e;
+      const ei=evIv(e.id,s.d); if(ei&&s.iv.some(([a,b])=>a<ei[1]+0.5&&b>ei[0]-0.5))return false;
       if(x.day[s.d])return false;
       if(s.mgr!==isMgr(e))return false;
       if(!s.mgr&&!nobody.has(s.r)&&!canDo(e,s.r))return false;
@@ -560,7 +562,8 @@ async function generate(){
   }
   for(const x of best.st){ const r=row(x.e.id);
     for(let d=0;d<7;d++){ if(r.l[d]){ if(!r.p[d]&&parseCell(r.t[d]).length&&!isMgr(x.e))r.p[d]=repsOf(x.e)[0]||""; continue; } const v=x.day[d];
-      r.t[d]=v&&v.iv.length?norm(v.iv):(parseAvail(x.e.disp&&x.e.disp[d])?"R":"***");
+      const evt=r.ev&&r.ev[d];
+      r.t[d]=v&&v.iv.length?(evt?evt+" ":"")+norm(v.iv):(evt||(parseAvail(x.e.disp&&x.e.disp[d])?"R":"***"));
       r.p[d]=v&&v.s?(v.s.mgr?v.s.role:(v.s.r||repsOf(x.e)[0]||"")):""; } }
   W.scoperti=best.miss.map(s=>({d:s.d,t:s.t,r:s.mgr?s.role:(s.r||"")})).sort((a,b)=>a.d-b.d);
 }
@@ -835,7 +838,7 @@ $("genBtn").onclick=async()=>{ if(!C.roster.length){toast("Aggiungi prima il per
   catch(e){console.error(e);toast("Errore nel calcolo: "+e.message);}
   b.disabled=false; b.textContent="Genera orario"; };
 function armed(btn,label,fn){ if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent=label;fn();return;} btn.dataset.armed="1";btn.textContent="Conferma";setTimeout(()=>{if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent=label;}},3000); }
-$("clearBtn").onclick=()=>armed($("clearBtn"),"Svuota non bloccati",()=>{ for(const id in W.rows){const r=W.rows[id];for(let d=0;d<7;d++)if(!r.l[d]){r.t[d]="";if(r.p)r.p[d]="";}} W.scoperti=[]; saveW(); renderAll(); toast("Caselle non bloccate svuotate"); });
+$("clearBtn").onclick=()=>armed($("clearBtn"),"Svuota non bloccati",()=>{ for(const id in W.rows){const r=W.rows[id];for(let d=0;d<7;d++)if(!r.l[d]){r.t[d]=(r.ev&&r.ev[d])||"";if(r.p)r.p[d]="";}} W.scoperti=[]; saveW(); renderAll(); toast("Caselle non bloccate svuotate"); });
 $("unlockBtn").onclick=()=>armed($("unlockBtn"),"Sblocca tutto",()=>{ for(const id in W.rows){const r=W.rows[id];for(let d=0;d<7;d++){ const v=String(r.t[d]||"").trim(); r.l[d]=!!v&&!parseCell(v).length&&!/^R$/i.test(v); }} saveW(); renderAll(); toast("Turni sbloccati: restano fisse solo ferie, malattie e richieste"); });
 
 /* scelta con un clic */
@@ -862,19 +865,35 @@ $("weekTable").addEventListener("click",ev=>{
     h+='<div class="popsec">Turni di '+DAYS[d].toLowerCase()+' (dallo schema)</div><div class="chips">'+(opts.map(s=>chip(s.t,s.t,s.r||"",r.t[d]===s.t&&(r.p[d]||"")===(s.r||""),' data-p="'+esc(s.r||repsOf(e)[0]||"")+'"')).join("")||'<span class="note">Nessun turno nello schema per questo reparto.</span>')+'</div>';
   }
   const iv=parseCell(r.t[d]);
-  h+='<div class="popsec">Altro orario</div><div class="custom">'+timeSel('id="cuA" aria-label="Dalle"',iv[0]?iv[0][0]:12)+'<span>→</span>'+timeSel('id="cuB" aria-label="Alle"',iv[0]?iv[0][1]:16)+'<button class="btn" id="cuOk">Usa</button></div>';
+  h+='<div class="popsec">Altro orario (anche spezzato)</div><div class="custom">'+timeSel('id="cuA" aria-label="Dalle"',iv[0]?iv[0][0]:12)+'<span>→</span>'+timeSel('id="cuB" aria-label="Alle"',iv[0]?iv[0][1]:16)+'</div>'+
+     '<div class="custom"><span class="note">poi rientra</span>'+timeSel('id="cuC" aria-label="Rientra alle"',iv[1]?iv[1][0]:null,"—")+'<span>→</span>'+timeSel('id="cuD" aria-label="Esce alle"',iv[1]?iv[1][1]:null,"—")+'<button class="btn" id="cuOk">Usa</button></div>';
+  const ev0=String(r.t[d]||"").match(/^\((CORSO|VISITA MEDICA)\s+([\d.]+)-([\d.]+)\)/);
+  const tOpts=[...new Set(C.schema[d].crew.filter(s=>!s.r||canDo(e,s.r)).map(s=>s.t))];
+  h+='<div class="popsec">Corso o visita medica</div><div class="custom"><select id="evT" aria-label="Tipo" style="font:600 13px var(--f-body);padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><option>CORSO</option><option'+(ev0&&ev0[1]==="VISITA MEDICA"?" selected":"")+'>VISITA MEDICA</option></select>'+
+     timeSel('id="evA" aria-label="Dalle"',ev0?pT(ev0[2])+(pT(ev0[2])<6?24:0):14)+'<span>→</span>'+timeSel('id="evB" aria-label="Alle"',ev0?pT(ev0[3])+(pT(ev0[3])<6?24:0):18)+'</div>'+
+     '<div class="custom"><span class="note">e quel giorno lavora:</span><select id="evS" aria-label="Turno dello stesso giorno" style="font:600 13px var(--f-mono);padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><option value="">lo decide il programma</option>'+tOpts.map(t=>'<option'+(iv.length&&norm(iv)===t?" selected":"")+'>'+esc(t)+'</option>').join("")+'</select><button class="btn" id="evOk">Usa</button></div>';
   $("popBody").innerHTML=h; $("popFree").hidden=false; placePop(b);
 });
-function setCell(v,pos){ const r=row(popCtx.e.id); r.t[popCtx.d]=v; r.l[popCtx.d]=!!v; r.p[popCtx.d]=parseCell(v).length?(pos||(isMgr(popCtx.e)?"MANAGER":repsOf(popCtx.e)[0]||"")):""; }
+function setCell(v,pos){ const r=row(popCtx.e.id); if(r.ev)r.ev[popCtx.d]=""; r.t[popCtx.d]=v; r.l[popCtx.d]=!!v; r.p[popCtx.d]=parseCell(v).length?(pos||(isMgr(popCtx.e)?"MANAGER":repsOf(popCtx.e)[0]||"")):""; }
 $("popBody").addEventListener("click",ev=>{ if(!popCtx)return;
-  if(ev.target.id==="cuOk"){ const a=+$("cuA").value, b=+$("cuB").value; if(b<=a){toast("L'orario di fine deve essere dopo l'inizio");return;} setCell(fShift(a,b)); saveW(); closePop(); renderAll(); return; }
+  if(ev.target.id==="cuOk"){ const a=+$("cuA").value, b=+$("cuB").value; if(b<=a){toast("L'orario di fine deve essere dopo l'inizio");return;}
+    let v=fShift(a,b); const c=$("cuC").value, dd2=$("cuD").value;
+    if(c!==""||dd2!==""){ if(c===""||dd2===""){toast("Scegli sia il rientro sia l'uscita del secondo turno");return;} if(+c<b){toast("Il rientro deve essere dopo la fine del primo turno");return;} if(+dd2<=+c){toast("L'uscita deve essere dopo il rientro");return;} v+=" "+fShift(+c,+dd2); }
+    setCell(v); saveW(); closePop(); renderAll(); return; }
+  if(ev.target.id==="evOk"){ const a=+$("evA").value, b=+$("evB").value; if(b<=a){toast("L'orario di fine deve essere dopo l'inizio");return;}
+    const sh=$("evS").value; const v="("+$("evT").value+" "+fH(a)+"-"+fH(b)+")"+(sh?" "+sh:"");
+    if(sh){ const iv2=parseCell(sh); if(iv2.some(([x,y])=>x<b&&y>a)){toast("Il turno si sovrappone all'orario del corso/visita");return;} }
+    const pos=sh?(C.schema[popCtx.d].crew.find(s=>s.t===sh&&(!s.r||canDo(popCtx.e,s.r)))||{}).r:"";
+    setCell(v,pos);
+    if(!sh){ const r=row(popCtx.e.id); r.ev=r.ev||E7(); r.ev[popCtx.d]=v; r.l[popCtx.d]=false; toast("Segnato. Con «Genera orario» il programma può dargli un turno che non si sovrappone."); }
+    saveW(); closePop(); renderAll(); return; }
   const c=ev.target.closest(".chip"); if(!c)return;
   if(popCtx.kind==="disp"){ const n=+c.dataset.v; if(n===(+popCtx.e.ore||0))delete W.disp[popCtx.e.id]; else W.disp[popCtx.e.id]=n; }
   else setCell(c.dataset.v,c.dataset.p);
   saveW(); closePop(); renderAll(); });
 function closePop(){$("pop").hidden=true;popCtx=null;}
 $("popCancel").onclick=closePop;
-$("popFree").onclick=()=>{ if(!popCtx||popCtx.kind!=="cell")return; const r=row(popCtx.e.id); r.t[popCtx.d]=""; r.l[popCtx.d]=false; r.p[popCtx.d]=""; saveW(); closePop(); renderAll(); };
+$("popFree").onclick=()=>{ if(!popCtx||popCtx.kind!=="cell")return; const r=row(popCtx.e.id); r.t[popCtx.d]=""; r.l[popCtx.d]=false; r.p[popCtx.d]=""; if(r.ev)r.ev[popCtx.d]=""; saveW(); closePop(); renderAll(); };
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("pop").hidden)closePop();});
 document.addEventListener("mousedown",ev=>{ if(!$("pop").hidden&&!ev.target.closest("#pop")&&!ev.target.closest(".cell")&&!ev.target.closest("[data-disp]"))closePop(); });
 
