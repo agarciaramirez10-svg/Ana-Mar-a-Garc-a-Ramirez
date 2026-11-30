@@ -155,6 +155,11 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px}
 .step em{font-style:normal;font-size:11px;font-weight:600}
 .step em.ok{color:var(--ok)} .step em.no{color:var(--bad)}
 .start{background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.need select{font:600 12px var(--f-mono);padding:3px 2px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
+.need td{padding:2px;text-align:center} .need td.h{font:600 12px var(--f-mono);color:var(--muted);padding:2px 8px}
+.need select.z{opacity:.45}
+.deploy{display:flex;align-items:center;gap:4px;font:600 12px var(--f-body)}
+.deploy select{font:600 12px var(--f-body);padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
 .gantt tr.mg td.slot.on{background:var(--ok-soft)}
 .gantt tr.mg td.name{color:var(--muted);font-weight:600;font-size:12px}
 .gantt tr.sep td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 10px;text-align:left}
@@ -270,6 +275,16 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
       </div>
     </div>
     <p class="note">La «lineare» tipo di ogni giorno: in che ordine entrano le persone, in quale posizione e quante per turno. Scegli gli orari dai menu (inizio → fine); per un turno spezzato usa la seconda coppia di orari. «Qualsiasi» = va bene chiunque. I turni manager servono solo come riferimento nella Lineare: lì scegli il nome del manager di ogni giorno.</p>
+    <details class="guide" id="autoBox">
+      <summary style="cursor:pointer;font:700 1.05rem var(--f-disp)">Crea lo schema in automatico (dal fabbisogno orario di MyStore)</summary>
+      <p class="note" style="margin:0">1) Per ogni ora scegli quante persone di crew servono: le trovi in MyStore → Gestione Cassa → Pianificazione → <b>Pianificazione Vendite Orarie</b> (colonna «Crew hours»). La tabella parte già compilata con lo schema di adesso.<br>2) Imposta l'ordine delle postazioni: la 1ª persona in turno va in questa postazione, la 2ª in quella dopo, e così via.<br>3) Premi «Crea schema automatico»: per ogni giorno il programma crea i turni con ingressi sfalsati e la postazione di ognuno. I turni manager restano come sono.</p>
+      <div class="lab">Ordine delle postazioni (chi entra per 1°, 2°, 3°…)</div>
+      <div class="chips" id="deployRow"></div>
+      <div class="bar"><span class="note">Durata di un turno:</span><select id="autoLen" style="font:600 13px var(--f-body);padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></select>
+        <button class="btn" id="needFromSchema">Ricalcola la tabella dallo schema attuale</button></div>
+      <div class="panel scroll"><table class="need" id="needTable"></table></div>
+      <div class="bar"><button class="btn primary" id="autoBuild">Crea schema automatico</button><span class="note" id="autoInfo"></span></div>
+    </details>
     <div id="schemaTot"></div>
     <div class="days" id="schemaDays"></div>
   </section>
@@ -322,11 +337,11 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
 "use strict";
 const DAYS=["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"];
 const DSH=["Lun","Mar","Mer","Gio","Ven","Sab","Dom"];
-const REPS=["Cucina","Front","Drive","Sala"];
-const POS=["","Cucina","Front","Drive","Sala"];
+const REPS=["Cucina","Front","Drive","Patate","Beverage","Sala"];
+const POS=["","Cucina","Front","Drive","Patate","Beverage","Sala"];
 const MROLES=["SHIFT APERTURA","ASSISTANT","SHIFT CHIUSURA","MANAGER"];
 const ABS=["R","FERIE","MALATTIA","R AUGURI","***"];
-const ACCEPT={Cucina:["Cucina"],Front:["Front","Drive","Sala"],Drive:["Drive","Front"],Sala:["Sala","Front"]};
+const ACCEPT={Cucina:["Cucina"],Front:["Front","Drive","Sala"],Drive:["Drive","Front"],Sala:["Sala","Front"],Patate:["Patate"],Beverage:["Beverage"]};
 const repsOf=e=>String((e&&e.reparto)||"").split(/[,+\/]/).map(x=>x.trim()).filter(Boolean);
 const canDo=(e,r)=>{ if(!r)return true; const rs=repsOf(e); if(!rs.length||rs.includes("Polivalente"))return true; const acc=ACCEPT[r]||[r]; return rs.some(x=>acc.includes(x)); };
 const isMgr=e=>!!(e&&e.manager);
@@ -444,6 +459,8 @@ async function generate(){
   const prev=await loadWeek(iso(addD(fromIso(weekKey),-7)));
   const people=C.roster.filter(e=>e.attivo!==false);
   const anyMgr=people.some(isMgr);
+  const known=new Set(); people.forEach(e=>{ const rs=repsOf(e); if(!rs.length||rs.includes("Polivalente"))return; rs.forEach(r=>Object.keys(ACCEPT).forEach(k=>{ if((ACCEPT[k]||[k]).includes(r))known.add(k); })); });
+  const nobody=new Set(); POS.forEach(r=>{ if(r&&!known.has(r))nobody.add(r); });
   const all=[];
   C.schema.forEach((day,d)=>{
     day.crew.forEach(s=>{ const iv=parseCell(s.t); if(!iv.length)return;
@@ -472,7 +489,7 @@ async function generate(){
     const elig=(x,s)=>{ const e=x.e;
       if(x.day[s.d])return false;
       if(s.mgr!==isMgr(e))return false;
-      if(!s.mgr&&!canDo(e,s.r))return false;
+      if(!s.mgr&&!nobody.has(s.r)&&!canDo(e,s.r))return false;
       const maxD=+e.giorni||R.maxDays; if(x.used>=maxD)return false;
       if(x.rem<s.L-1+1e-9)return false;
       if(!s.mgr){ const mn=+e.min||3, mx=+e.max||5; if(s.L>mx+1e-9||s.L<mn-1e-9)return false; }
@@ -608,7 +625,7 @@ function renderWeek(){
 }
 function stat(k,v,c,sm){return '<div class="stat"><div class="k">'+esc(k)+'</div><div class="v '+(c||"")+'">'+esc(v)+(sm?' <small>'+esc(sm)+'</small>':'')+'</div></div>';}
 
-const POSORD={Cucina:0,Front:1,Drive:2,Sala:3};
+const POSORD={Cucina:0,Front:1,Drive:2,Patate:3,Beverage:4,Sala:5};
 const MORD={"SHIFT APERTURA":0,"ASSISTANT":1,"SHIFT CHIUSURA":2,"MANAGER":3};
 function lineList(d,mgr){ const list=[]; for(const e of C.roster){ if(isMgr(e)!==!!mgr)continue; const r=W.rows[e.id]; if(!r)continue; const iv=parseCell(r.t[d]); if(iv.length)list.push({e,iv,t:r.t[d],pos:posOf(e,r,d)}); }
   list.sort((a,b)=>startOf(a.iv)-startOf(b.iv)||endOf(a.iv)-endOf(b.iv)||(POSORD[a.pos]??9)-(POSORD[b.pos]??9)); return list; }
@@ -662,7 +679,55 @@ function shiftSelects(d,k,i,t){ const iv=parseCell(t); const a=iv[0]||[12,16], b
   const at='data-d="'+d+'" data-k="'+k+'" data-i="'+i+'"';
   return timeSel('class="tm" '+at+' data-f="a1" aria-label="Inizio"',a[0])+'<span>→</span>'+timeSel('class="tm" '+at+' data-f="b1" aria-label="Fine"',a[1])+
     (k==="crew"?'<span title="Turno spezzato">+</span>'+timeSel('class="tm2" '+at+' data-f="a2" aria-label="Inizio 2° turno"',b?b[0]:null,"—")+timeSel('class="tm2" '+at+' data-f="b2" aria-label="Fine 2° turno"',b?b[1]:null,"—"):""); }
+const DEFAULT_DEPLOY=["Cucina","Front","Cucina","Drive","Front","Patate","Cucina","Beverage","Front","Drive","Cucina","Front","Patate","Cucina","Front","Drive","Beverage","Cucina","Front","Front"];
+function needFromSchema(){ return C.schema.map((day,d)=>{ const a=schemaCov(d); const out=[]; for(let i=0;i<NH;i++)out.push(Math.round((a[i*2]+a[i*2+1])/2)); return out; }); }
+function renderAuto(){
+  if(!C.need)C.need=needFromSchema(); if(!C.deploy)C.deploy=DEFAULT_DEPLOY.slice(); if(!C.autoLen)C.autoLen=4;
+  $("deployRow").innerHTML=C.deploy.map((p,i)=>'<span class="deploy">'+(i+1)+'°<select data-dep="'+i+'" aria-label="Postazione '+(i+1)+'">'+POS.map(o=>'<option value="'+o+'"'+(o===p?" selected":"")+'>'+(o||"Qualsiasi")+'</option>').join("")+'</select></span>').join("");
+  $("autoLen").innerHTML=[3,3.5,4,4.5,5,5.5,6].map(n=>'<option value="'+n+'"'+(+C.autoLen===n?" selected":"")+'>'+String(n).replace(".",",")+' ore</option>').join("");
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#needTable"))return;
+  let h='<thead><tr><th>Ora</th>'+DSH.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>';
+  let tot=[0,0,0,0,0,0,0];
+  for(let i=0;i<NH;i++){ h+='<tr><td class="h">'+fH(H0+i)+'–'+fH(H0+i+1)+'</td>';
+    for(let d=0;d<7;d++){ const v=+C.need[d][i]||0; tot[d]+=v; h+='<td><select class="'+(v?"":"z")+'" data-nd="'+d+'" data-nh="'+i+'" aria-label="'+DAYS[d]+' ore '+fH(H0+i)+'">'+Array.from({length:Math.max(41,v+1)},(_,n)=>'<option'+(n===v?" selected":"")+'>'+n+'</option>').join("")+'</select></td>'; }
+    h+='</tr>'; }
+  h+='</tbody><tfoot><tr><td class="h">Ore crew</td>'+tot.map(t=>'<td class="h">'+t+'</td>').join("")+'</tr></tfoot>';
+  $("needTable").innerHTML=h;
+  const contr=C.roster.filter(e=>e.attivo!==false&&!isMgr(e)).reduce((a,e)=>a+(+e.ore||0),0), T=tot.reduce((a,b)=>a+b,0);
+  const roles=new Set(); C.roster.forEach(e=>repsOf(e).forEach(r=>roles.add(r)));
+  const miss=[...new Set(C.deploy)].filter(r=>r&&!roles.has(r)&&!(r==="Drive"&&roles.has("Front"))&&!(r==="Sala"&&roles.has("Front")));
+  $("autoInfo").innerHTML="Ore crew richieste: <b>"+T+"</b> · ore di contratto della crew: <b>"+contr+"</b>"+(T>contr?' <span class="pill bad">mancano '+(T-contr)+' h</span>':'')+(miss.length?' <span class="pill warn">nessuno sa fare: '+esc(miss.join(", "))+' (segnalo nel Personale)</span>':'');
+}
+function dayTemplates(d,L){ // turni "su misura" delle persone disponibili quel giorno
+  const R=C.rules||{maxDays:6}; const g={};
+  C.roster.forEach(e=>{ if(e.attivo===false||isMgr(e))return; const fx=(e.fissi&&e.fissi[d]||"").trim(); if(fx)return;
+    const av=parseAvail(e.disp&&e.disp[d]); if(!av)return;
+    const days=Math.min(+e.giorni||R.maxDays||6,6); const mn=+e.min||3, mx=+e.max||5;
+    let len=Math.round((+e.ore||0)/days*2)/2; len=Math.max(mn,Math.min(mx,len)); if(!len)return;
+    const reps=repsOf(e).sort().join(","); const k=len+"|"+av[0]+"|"+av[1]+"|"+reps; (g[k]=g[k]||{len,a0:av[0],b1:av[1],rep:reps,w:0}).w+=days/7; });
+  return Object.values(g).map(x=>Object.assign(x,{q:Math.max(1,Math.round(x.w))})); }
+function buildDay(need,L,deploy,d){ // need: 24 valori (ore 6..29)
+  const last=need.reduce((m,v,i)=>v>0?i:m,-1); if(last<0)return [];
+  const close=H0+last+1; const sh=[];
+  const tpl=d==null?[]:dayTemplates(d,L);
+  const score=(h,len)=>{ let sc=0; for(let t=h;t<h+len-1e-9;t+=0.5){ const j=Math.floor(t-H0); const act=sh.filter(x=>x.a<=t&&x.b>t).length; sc+=act<(+need[j]||0)?1:-1.5; } return sc; };
+  for(let i=0;i<NH;i++){ const h=H0+i;
+    let cnt=sh.filter(x=>x.a<=h&&x.b>h).length;
+    while(cnt<(+need[i]||0)){
+      let best=null,bs=-1e9,bt=null;
+      for(const t of tpl){ if(t.q<=0||h<t.a0-1e-9)continue; const b=Math.min(h+t.len,close); if(b>t.b1+1e-9)continue; if(b-h<Math.min(3,t.len))continue;
+        let sc=score(h,b-h)+0.3; if(close-b>0&&close-b<2)sc-=1.5;
+        const pos=deploy[cnt]||""; if(pos&&t.rep&&!canDo({reparto:t.rep},pos))sc-=1.2; if(sc>bs){bs=sc;best=b;bt=t;} }
+      if(best==null||bs<1){ for(let len=Math.min(3,L);len<=L+1e-9;len+=0.5){ const b=h+len; if(b>close+1e-9)break; let sc=score(h,len)-Math.abs(len-L)*0.1; if(close-b>0&&close-b<2)sc-=1.5; if(sc>bs){bs=sc;best=b;bt=null;} } }
+      if(best==null)best=Math.min(h+L,close);
+      if(bt)bt.q--;
+      sh.push({a:h,b:best,r:deploy[cnt]||""}); cnt++; } }
+  sh.forEach(x=>{ if(x.b-x.a<Math.min(L,3)){ x.a=Math.max(H0,x.b-Math.min(L,3)); } });
+  const g={}; sh.forEach(x=>{ const t=fShift(x.a,x.b); const k=t+"|"+x.r; g[k]=(g[k]||0)+1; });
+  return Object.entries(g).map(([k,n])=>{ const [t,r]=k.split("|"); return {t,r,n}; });
+}
 function renderSchema(){
+  try{renderAuto();}catch(e){console.error(e);}
   if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#schemaDays"))return;
   let tp=0,th=0;
   $("schemaDays").innerHTML=C.schema.map((day,d)=>{ let np=0,nh=0;
@@ -783,7 +848,7 @@ document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("pop").hidden)
 document.addEventListener("mousedown",ev=>{ if(!$("pop").hidden&&!ev.target.closest("#pop")&&!ev.target.closest(".cell")&&!ev.target.closest("[data-disp]"))closePop(); });
 
 /* schema */
-const POSORD2={Cucina:0,Front:1,Drive:2,Sala:3,"":4};
+const POSORD2={Cucina:0,Front:1,Drive:2,Patate:3,Beverage:4,Sala:5,"":6};
 function sortCrew(day){ day.crew.sort((a,b)=>{const x=parseCell(a.t),y=parseCell(b.t); if(!x.length||!y.length)return 0; return startOf(x)-startOf(y)||endOf(x)-endOf(y)||POSORD2[a.r||""]-POSORD2[b.r||""];}); }
 function sortMgr(day){ day.mgr.sort((a,b)=>{const x=parseCell(a.t),y=parseCell(b.t); if(!x.length||!y.length)return 0; return startOf(x)-startOf(y)||(MORD[a.r]??9)-(MORD[b.r]??9);}); }
 $("schemaDays").addEventListener("change",ev=>{ const i=ev.target; if(!i.dataset.k)return; const d=+i.dataset.d, k=i.dataset.k; const it=C.schema[d][k][+i.dataset.i]; const f=i.dataset.f;
@@ -806,6 +871,13 @@ $("learnBtn").onclick=()=>armed($("learnBtn"),"Ricava dalla settimana visualizza
     const o={mgr:mg.length?mg:day.mgr,crew:Object.entries(cnt).map(([k,n])=>{const [t,r]=k.split("|");return {t,r,n};})}; sortCrew(o); sortMgr(o); return o; });
   if(!tot){toast("Questa settimana non ha turni da cui ricavare lo schema");return;}
   C.schema=sch; saveC(); renderAll(); toast("Schema ricavato dalla settimana del "+dm(fromIso(weekKey))); });
+$("deployRow").addEventListener("change",ev=>{ const sl=ev.target.closest("[data-dep]"); if(!sl)return; C.deploy[+sl.dataset.dep]=sl.value; saveC(); });
+$("autoLen").onchange=ev=>{ C.autoLen=+ev.target.value; saveC(); };
+$("needTable").addEventListener("change",ev=>{ const sl=ev.target.closest("[data-nd]"); if(!sl)return; C.need[+sl.dataset.nd][+sl.dataset.nh]=+sl.value; sl.className=+sl.value?"":"z"; saveC(); renderAuto(); });
+$("needFromSchema").onclick=()=>armed($("needFromSchema"),"Ricalcola la tabella dallo schema attuale",()=>{ C.need=needFromSchema(); saveC(); renderAuto(); toast("Tabella ricalcolata dallo schema"); });
+$("autoBuild").onclick=()=>armed($("autoBuild"),"Crea schema automatico",()=>{
+  let tot=0; for(let d=0;d<7;d++){ const crew=buildDay(C.need[d],+C.autoLen||4,C.deploy,d); C.schema[d].crew=crew; sortCrew(C.schema[d]); tot+=crew.reduce((a,s)=>a+s.n,0); }
+  saveC(); renderAll(); toast("Schema creato: "+tot+" turni crew. Ora vai su Settimana e premi «Genera orario»."); });
 $("copyMonBtn").onclick=()=>armed($("copyMonBtn"),"Copia lunedì su mar–gio",()=>{ for(let d=1;d<4;d++)C.schema[d]=JSON.parse(JSON.stringify(C.schema[0])); saveC(); renderAll(); toast("Lunedì copiato su martedì–giovedì"); });
 
 /* personale */
