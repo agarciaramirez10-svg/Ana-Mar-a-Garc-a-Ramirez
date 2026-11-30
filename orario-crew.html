@@ -321,7 +321,7 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
     </div>
     <p class="note">Reparto: tocca uno o più reparti (es. Cucina + Front). Nessuno selezionato = va bene ovunque. Turno min/max: quante ore può durare un turno (8 o più = può fare i doppi). Giorni max 6 = almeno 1 riposo. Disponibilità e turno fisso si scelgono dal menu di ogni giorno.</p>
     <div class="panel scroll"><table class="ed" id="staffTable"></table></div>
-    <div class="guide">
+    <div class="guide" hidden>
       <h2>Manager</h2>
       <p class="note" style="margin:0">Solo i nomi. I manager non entrano nell'orario e non contano nelle ore: servono per scegliere, nella Lineare del giorno, chi fa Shift apertura, Assistant e Shift chiusura.</p>
       <div class="chips" id="mgrList"></div>
@@ -575,7 +575,7 @@ function renderGuide(){
   const req=Object.values(W.rows).reduce((a,r)=>a+r.l.filter(Boolean).length,0);
   const gen=Object.values(W.rows).some(r=>r.t.some((t,d)=>t&&!r.l[d]));
   const st=[
-    ["staff","Controlla il personale","Nomi, ore di contratto e reparto (Cucina, Front…) della crew. In fondo, i nomi dei manager. Si fa una volta sola.",nP?nP+" dipendenti"+((C.managers||[]).length?", "+C.managers.length+" manager":""):"nessun dipendente",nP>0],
+    ["staff","Controlla il personale","Nomi, ore di contratto e reparto (Cucina, Front…) della crew. Si fa una volta sola.",nP?nP+" dipendenti":"nessun dipendente",nP>0],
     ["schema","Controlla i turni di ogni giorno","I turni che servono ogni giorno, in ordine di entrata. Già pronti: cambiali solo se serve.",nS?nS+" turni crew a settimana":"schema vuoto",nS>0],
     ["week","Segna le richieste","Scegli la settimana con ◀ ▶. Tocca le caselle di chi è in riposo, ferie o malattia.",req?req+" caselle segnate":"nessuna richiesta (va bene)",true],
     ["gen","Premi «Genera orario»","Il programma riempie tutte le altre caselle in pochi secondi. Puoi premerlo di nuovo per un'altra versione.",gen?"orario generato":"da fare",gen],
@@ -641,22 +641,22 @@ const POSORD={Cucina:0,Front:1,Drive:2,Patate:3,Beverage:4,Sala:5};
 const MORD={"SHIFT APERTURA":0,"ASSISTANT":1,"SHIFT CHIUSURA":2,"MANAGER":3};
 function lineList(d,mgr){ const list=[]; for(const e of C.roster){ if(isMgr(e)!==!!mgr)continue; const r=W.rows[e.id]; if(!r)continue; const iv=parseCell(r.t[d]); if(iv.length)list.push({e,iv,t:r.t[d],pos:posOf(e,r,d)}); }
   list.sort((a,b)=>startOf(a.iv)-startOf(b.iv)||endOf(a.iv)-endOf(b.iv)||(POSORD[a.pos]??9)-(POSORD[b.pos]??9)); return list; }
-function peaks(d){ const cov=weekCov(d); const mx=(a,b)=>{let m=0; for(let k=(a-H0)*2;k<(b-H0)*2;k++)m=Math.max(m,cov[k]||0); return m;}; return {pranzo:mx(11,15),cena:mx(18,22)}; }
+function peaks(d){ const L=lineList(d,false); return {pranzo:L.filter(it=>startOf(it.iv)<17).length, cena:L.filter(it=>endOf(it.iv)>17.5&&startOf(it.iv)<21).length}; }
 function mgrName(d,i){ return (W.mgr&&W.mgr[d]&&W.mgr[d][i])||""; }
 function dayMgr(d){ if(W.mgrRows&&Array.isArray(W.mgrRows[d]))return W.mgrRows[d]; return C.schema[d].mgr.map((m,i)=>({r:m.r,t:m.t,n:mgrName(d,i)})); }
 function setDayMgr(d,arr){ W.mgrRows=W.mgrRows||{}; W.mgrRows[d]=arr; saveW(); }
-function mgrLines(d){ return dayMgr(d).map((m,i)=>({lab:m.r,pos:m.n||"",t:m.t,iv:parseCell(m.t),i})); }
+function mgrLines(d){ return dayMgr(d).map((m,i)=>({lab:m.r,pos:"",t:m.t,iv:parseCell(m.t),i})); }
 function renderMgrPanel(){ const d=curDay, rows=dayMgr(d), MS=C.managers||[];
   const roles=[...new Set([...MROLES,...rows.map(m=>m.r)])];
   const pk=peaks(d);
-  let h='<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+stat("Picco pranzo",String(pk.pranzo),"","crew 11–15")+stat("Picco cena",String(pk.cena),"","crew 18–22")+'</div>';
-  h+='<div class="bar" style="justify-content:space-between"><h2>Manager di '+DAYS[d].toLowerCase()+' '+addD(fromIso(weekKey),d).getDate()+'</h2><span class="note">Non contano nelle ore della crew: sono solo informazione per la lineare.</span></div>';
+  let h='<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+stat("Crew pranzo",String(pk.pranzo),"","entrano prima delle 17")+stat("Crew sera",String(pk.cena),"","dopo le 17.30, senza chi entra dalle 21")+'</div>';
+  h+='<div class="bar" style="justify-content:space-between"><h2>Manager di '+DAYS[d].toLowerCase()+' '+addD(fromIso(weekKey),d).getDate()+'</h2><span class="note">Turni manager del giorno (solo ruolo e orario, non contano nelle ore della crew).</span></div>';
   rows.forEach((m,i)=>{ const iv=parseCell(m.t), a=iv[0]||[8,16.5];
     const names=[...new Set(["",...MS,m.n||""])];
     h+='<div class="srow" data-mr="'+i+'"><b style="width:18px">'+(i+1)+'</b>'+
       '<select class="sr2" data-mf="r" aria-label="Ruolo" style="max-width:170px">'+roles.map(r=>'<option'+(r===m.r?" selected":"")+'>'+esc(r)+'</option>').join("")+'</select>'+
       timeSel('class="tm" data-mf="a" aria-label="Dalle"',a[0])+'<span>→</span>'+timeSel('class="tm" data-mf="b" aria-label="Alle"',a[1])+
-      '<select class="sr2" data-mf="n" aria-label="Nome manager" style="max-width:200px">'+names.map(n=>'<option value="'+esc(n)+'"'+(n===(m.n||"")?" selected":"")+'>'+(n?esc(n):(MS.length?"— chi? —":"— scrivi i nomi nel Personale —"))+'</option>').join("")+'</select>'+
+
       '<button class="x" data-mrm="'+i+'" aria-label="Togli riga">×</button></div>'; });
   if(!rows.length)h+='<p class="note" style="margin:0">Nessun manager per questo giorno.</p>';
   h+='<div class="bar"><button class="btn" data-madd="SHIFT APERTURA">+ Shift apertura</button><button class="btn" data-madd="ASSISTANT">+ Assistant</button><button class="btn" data-madd="SHIFT CHIUSURA">+ Shift chiusura</button>'+
@@ -1010,7 +1010,7 @@ function lineariBook(){
     const ws={}; let r=0; const H1=3, W2=H1+hrs.length; // A n°, B nome, C postazione, poi le ore
     const title=st({font:{name:F,sz:10,bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"4A6572"}},alignment:{horizontal:"left",vertical:"center"}});
     const pk=peaks(d);
-    for(let c=0;c<W2;c++)putCell(ws,r,c,c===0?"GIORNO: "+DAYS[d].toUpperCase()+" - "+dd(addD(mon,d))+"          Picco pranzo: "+pk.pranzo+"    Picco cena: "+pk.cena:"",title);
+    for(let c=0;c<W2;c++)putCell(ws,r,c,c===0?"GIORNO: "+DAYS[d].toUpperCase()+" - "+dd(addD(mon,d))+"          Crew pranzo: "+pk.pranzo+"    Crew sera: "+pk.cena:"",title);
     const merges=[{s:{r:0,c:0},e:{r:0,c:W2-1}}]; r++;
     const grey=st({font:{name:F,sz:9,bold:true},fill:{fgColor:{rgb:"D9D9D9"}}});
     // intestazione manager con le ore
