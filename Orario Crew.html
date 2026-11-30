@@ -255,7 +255,9 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
       <div class="daypick" id="dayPick"></div>
       <div class="legend"><span class="pill bad">−1</span> meno persone dello schema <span class="pill ok">ok</span> come da schema <span class="pill warn">+1</span> in più</div>
     </div>
+    <div class="guide" id="mgrPanel"></div>
     <div class="panel scroll"><table class="gantt" id="dayTable"></table></div>
+    <div class="guide"><h2>Note del giorno</h2><textarea id="dayNote" rows="2" placeholder="es. Da svuotare Taylor" style="font:500 14px var(--f-body);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%;resize:vertical"></textarea><span class="note">Viene stampata sotto la lineare nell'Excel.</span></div>
   </section>
 
   <!-- SCHEMA -->
@@ -389,16 +391,16 @@ function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 function saveC(){ dirtyC=true; clearTimeout(tC); tC=setTimeout(async()=>{ const data=JSON.parse(JSON.stringify(C));
   if(db){ try{await db.doc("config/main").set(data);}catch(e){toast("Salvataggio non riuscito: "+(e.message||e.code));} } else lsSet("oc_config",data);
   dirtyC=false; },600); }
-function saveW(){ dirtyW=true; clearTimeout(tW); const key=weekKey, snap=JSON.parse(JSON.stringify(W)); tW=setTimeout(async()=>{ const data={rows:snap.rows,disp:snap.disp||{},scoperti:snap.scoperti||[],saved:snap.saved||null,mgr:snap.mgr||{},monday:key,updated:new Date().toISOString()};
+function saveW(){ dirtyW=true; clearTimeout(tW); const key=weekKey, snap=JSON.parse(JSON.stringify(W)); tW=setTimeout(async()=>{ const data={rows:snap.rows,disp:snap.disp||{},scoperti:snap.scoperti||[],saved:snap.saved||null,mgr:snap.mgr||{},mgrRows:snap.mgrRows||{},note:snap.note||{},monday:key,updated:new Date().toISOString()};
   if(db){ try{await db.doc("weeks/"+key).set(data);}catch(e){toast("Salvataggio non riuscito: "+(e.message||e.code));} } else lsSet("oc_week_"+key,data);
   dirtyW=false; },500); }
 async function loadWeek(key){ try{ if(db){const s=await db.doc("weeks/"+key).get(); return s.exists?s.data():null;} return lsGet("oc_week_"+key);}catch(e){return null;} }
 function setStatus(state,txt){ $("dot").className="dot "+state; $("statusTxt").textContent=txt; }
-function takeWeek(d){ W={rows:(d&&d.rows)||{},disp:(d&&d.disp)||{},scoperti:(d&&d.scoperti)||[],saved:(d&&d.saved)||null,mgr:(d&&d.mgr)||{}}; }
+function takeWeek(d){ W={rows:(d&&d.rows)||{},disp:(d&&d.disp)||{},scoperti:(d&&d.scoperti)||[],saved:(d&&d.saved)||null,mgr:(d&&d.mgr)||{},mgrRows:(d&&d.mgrRows)||{},note:(d&&d.note)||{}}; }
 async function loadAllWeeks(){ const out={};
   if(db){ try{ const q=await db.collection("weeks").get(); q.docs.forEach(x=>{ if(x.exists)out[x.id]=x.data(); }); }catch(e){ toast("Archivio non leggibile: "+(e.message||e.code)); } }
   else { try{ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k&&k.startsWith("oc_week_"))out[k.slice(8)]=lsGet(k);} }catch(e){} }
-  if(W&&Object.keys(W.rows).length)out[weekKey]=Object.assign({},out[weekKey]||{},{rows:W.rows,disp:W.disp,scoperti:W.scoperti,saved:W.saved,mgr:W.mgr});
+  if(W&&Object.keys(W.rows).length)out[weekKey]=Object.assign({},out[weekKey]||{},{rows:W.rows,disp:W.disp,scoperti:W.scoperti,saved:W.saved,mgr:W.mgr,mgrRows:W.mgrRows,note:W.note});
   return out; }
 function subscribeWeek(){
   if(unsubW){unsubW();unsubW=null;}
@@ -611,7 +613,24 @@ const MORD={"SHIFT APERTURA":0,"ASSISTANT":1,"SHIFT CHIUSURA":2,"MANAGER":3};
 function lineList(d,mgr){ const list=[]; for(const e of C.roster){ if(isMgr(e)!==!!mgr)continue; const r=W.rows[e.id]; if(!r)continue; const iv=parseCell(r.t[d]); if(iv.length)list.push({e,iv,t:r.t[d],pos:posOf(e,r,d)}); }
   list.sort((a,b)=>startOf(a.iv)-startOf(b.iv)||endOf(a.iv)-endOf(b.iv)||(POSORD[a.pos]??9)-(POSORD[b.pos]??9)); return list; }
 function mgrName(d,i){ return (W.mgr&&W.mgr[d]&&W.mgr[d][i])||""; }
-function mgrLines(d){ return C.schema[d].mgr.map((m,i)=>({lab:m.r,pos:mgrName(d,i),t:m.t,iv:parseCell(m.t),i})); }
+function dayMgr(d){ if(W.mgrRows&&Array.isArray(W.mgrRows[d]))return W.mgrRows[d]; return C.schema[d].mgr.map((m,i)=>({r:m.r,t:m.t,n:mgrName(d,i)})); }
+function setDayMgr(d,arr){ W.mgrRows=W.mgrRows||{}; W.mgrRows[d]=arr; saveW(); }
+function mgrLines(d){ return dayMgr(d).map((m,i)=>({lab:m.r,pos:m.n||"",t:m.t,iv:parseCell(m.t),i})); }
+function renderMgrPanel(){ const d=curDay, rows=dayMgr(d), MS=C.managers||[];
+  const roles=[...new Set([...MROLES,...rows.map(m=>m.r)])];
+  let h='<div class="bar" style="justify-content:space-between"><h2>Manager di '+DAYS[d].toLowerCase()+' '+addD(fromIso(weekKey),d).getDate()+'</h2><span class="note">Non contano nelle ore della crew: sono solo informazione per la lineare.</span></div>';
+  rows.forEach((m,i)=>{ const iv=parseCell(m.t), a=iv[0]||[8,16.5];
+    const names=[...new Set(["",...MS,m.n||""])];
+    h+='<div class="srow" data-mr="'+i+'"><b style="width:18px">'+(i+1)+'</b>'+
+      '<select class="sr2" data-mf="r" aria-label="Ruolo" style="max-width:170px">'+roles.map(r=>'<option'+(r===m.r?" selected":"")+'>'+esc(r)+'</option>').join("")+'</select>'+
+      timeSel('class="tm" data-mf="a" aria-label="Dalle"',a[0])+'<span>→</span>'+timeSel('class="tm" data-mf="b" aria-label="Alle"',a[1])+
+      '<select class="sr2" data-mf="n" aria-label="Nome manager" style="max-width:200px">'+names.map(n=>'<option value="'+esc(n)+'"'+(n===(m.n||"")?" selected":"")+'>'+(n?esc(n):(MS.length?"— chi? —":"— scrivi i nomi nel Personale —"))+'</option>').join("")+'</select>'+
+      '<button class="x" data-mrm="'+i+'" aria-label="Togli riga">×</button></div>'; });
+  if(!rows.length)h+='<p class="note" style="margin:0">Nessun manager per questo giorno.</p>';
+  h+='<div class="bar"><button class="btn" data-madd="SHIFT APERTURA">+ Shift apertura</button><button class="btn" data-madd="ASSISTANT">+ Assistant</button><button class="btn" data-madd="SHIFT CHIUSURA">+ Shift chiusura</button>'+
+     '<button class="btn ghost" id="mgrAsDefault" title="Questi turni manager verranno proposti ogni '+DAYS[d].toLowerCase()+'">Usa come turni tipo del '+DAYS[d].toLowerCase()+'</button></div>';
+  $("mgrPanel").innerHTML=h;
+  const ta=$("dayNote"); if(document.activeElement!==ta)ta.value=(W.note&&W.note[d])||""; }
 function renderDay(){
   const mon=fromIso(weekKey);
   $("dayPick").innerHTML=DSH.map((n,d)=>'<button data-day="'+d+'" aria-pressed="'+(d===curDay)+'">'+n+' '+addD(mon,d).getDate()+'</button>').join("");
@@ -622,10 +641,9 @@ function renderDay(){
   for(let hr=6;hr<30;hr++)h+='<th class="h" colspan="2">'+fH(hr)+'</th>';
   h+='</tr></thead><tbody><tr class="sep"><td colspan="'+cols+'">Manager</td></tr>';
   const bar=(iv,cl)=>{let s='';for(let k=k0;k<k1;k++){const hh=H0+k/2; const on=iv.some(([a,b])=>hh>=a&&hh<b); s+='<td class="slot'+(k%2?" half":"")+(on?" on "+cl:"")+'"></td>';} return s;};
-  const MS=C.managers||[];
-  mgrLines(d).forEach((m,i)=>{ const opts=[...new Set(["",...MS,m.pos].filter(x=>x!==undefined))];
-    h+='<tr class="mg"><td class="name">'+(i+1)+'  '+esc(m.lab)+' <select class="mgsel" data-mi="'+i+'" aria-label="Manager per '+esc(m.lab)+'" style="font:600 12px var(--f-body);margin-left:6px;padding:3px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)">'+opts.map(o=>'<option value="'+esc(o)+'"'+(o===m.pos?" selected":"")+'>'+(o?esc(o):(MS.length?"— scegli —":"aggiungi i nomi nel Personale"))+'</option>').join("")+'</select></td><td class="t">'+esc(m.t)+'</td>'+bar(m.iv,"")+'</tr>'; });
-  if(!C.schema[d].mgr.length)h+='<tr><td class="note" colspan="'+cols+'" style="padding:8px 10px">Nessun turno manager per questo giorno: aggiungili in «Schema turni».</td></tr>';
+  const ML=mgrLines(d);
+  ML.forEach((m,i)=>{ h+='<tr class="mg"><td class="name">'+(i+1)+'  '+esc(m.lab)+(m.pos?'<span class="rep" style="color:var(--fg)">'+esc(m.pos)+'</span>':'')+'</td><td class="t">'+esc(m.t)+'</td>'+bar(m.iv,"")+'</tr>'; });
+  if(!ML.length)h+='<tr><td class="note" colspan="'+cols+'" style="padding:8px 10px">Nessun manager: aggiungili nel riquadro «Manager» qui sopra.</td></tr>';
   h+='<tr class="sep"><td colspan="'+cols+'">Crew · '+list.length+' persone</td></tr>';
   if(!list.length)h+='<tr><td class="empty-state" colspan="'+cols+'">Nessun turno in questo giorno. Genera l\'orario dalla scheda «Settimana».</td></tr>';
   list.forEach((it,i)=>{ h+='<tr><td class="name">'+(i+1)+'  '+esc(it.e.cognome)+' '+esc(it.e.nome)+(it.pos?'<span class="rep">'+esc(it.pos)+'</span>':'')+'</td><td class="t">'+esc(it.t)+'</td>'+bar(it.iv,cls(it.t))+'</tr>'; });
@@ -637,6 +655,7 @@ function renderDay(){
   h+=row3("Cucina / Front",k=>'<td colspan="2">'+(kit[k]||fr[k]?kit[k]+"/"+fr[k]:"")+'</td>');
   h+='</tbody>';
   $("dayTable").innerHTML=h;
+  renderMgrPanel();
 }
 
 function shiftSelects(d,k,i,t){ const iv=parseCell(t); const a=iv[0]||[12,16], b=iv[1];
@@ -887,6 +906,7 @@ function lineariBook(){
       marks(iv).forEach((m,j)=>putCell(ws,r,3+j,m,ST({font:{name:"Calibri",sz:10,bold:true,color:{rgb:"3D6FB6"}},fill:m?{fgColor:{rgb:color}}:undefined}))); r++; };
     sec("MANAGER"); mgrLines(d).forEach((m,i)=>line((i+1)+"  "+m.lab+(m.pos?" – "+m.pos:""),"",m.t,m.iv,"D9EAD3"));
     sec("CREW"); lineList(d,false).forEach((it,i)=>line((i+1)+"  "+it.e.cognome+" "+it.e.nome,it.pos,it.t,it.iv,"C9DAF8"));
+    const nt=(W.note&&W.note[d])||""; if(nt){ r++; putCell(ws,r,0,"NOTE: "+nt,ST({font:{name:"Calibri",sz:12,bold:true},alignment:{horizontal:"left",vertical:"top",wrapText:true},border:{}})); merges.push({s:{r,c:0},e:{r,c:W2-1}}); r++; }
     ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:r-1,c:W2-1}}); ws["!merges"]=merges;
     ws["!cols"]=[{wch:26},{wch:13},{wch:14},...hrs.map(()=>({wch:3.6}))];
     ws["!margins"]={left:0.2,right:0.2,top:0.3,bottom:0.3,header:0.1,footer:0.1};
@@ -950,7 +970,18 @@ $("mgrName").addEventListener("keydown",ev=>{ if(ev.key==="Enter")$("mgrAdd").cl
 $("mgrList").addEventListener("click",ev=>{ const b=ev.target.closest("[data-mdel]"); if(!b)return;
   if(!b.dataset.armed){ b.dataset.armed="1"; b.textContent="Togliere?"; setTimeout(()=>{ if(b.isConnected)renderMgr(); },3000); return; }
   C.managers.splice(+b.dataset.mdel,1); saveC(); renderAll(); });
-$("dayTable").addEventListener("change",ev=>{ const sl=ev.target.closest(".mgsel"); if(!sl)return; W.mgr=W.mgr||{}; const d=curDay; W.mgr[d]=W.mgr[d]||[]; W.mgr[d][+sl.dataset.mi]=sl.value; saveW(); toast(sl.value?sl.value+" segnato per "+DAYS[d].toLowerCase():"Manager tolto"); });
+$("mgrPanel").addEventListener("change",ev=>{ const el=ev.target, row=el.closest("[data-mr]"); if(!row)return; const d=curDay, i=+row.dataset.mr;
+  const rows=JSON.parse(JSON.stringify(dayMgr(d))); const m=rows[i]; const f=el.dataset.mf;
+  if(f==="r")m.r=el.value; else if(f==="n")m.n=el.value;
+  else { let a=+row.querySelector('[data-mf="a"]').value, b=+row.querySelector('[data-mf="b"]').value; if(b<=a)b=a+8; m.t=fShift(a,b); }
+  setDayMgr(d,rows); renderDay(); });
+$("mgrPanel").addEventListener("click",ev=>{ const d=curDay;
+  const add=ev.target.closest("[data-madd]"), rm=ev.target.closest("[data-mrm]");
+  if(add){ const r=add.dataset.madd; const def={"SHIFT APERTURA":"8/16.30","ASSISTANT":"12.30/21","SHIFT CHIUSURA":"17.30/01"}[r]||"12/20";
+    const rows=JSON.parse(JSON.stringify(dayMgr(d))); rows.push({r,t:def,n:""}); rows.sort((x,y)=>startOf(parseCell(x.t))-startOf(parseCell(y.t))||(MORD[x.r]??9)-(MORD[y.r]??9)); setDayMgr(d,rows); renderDay(); return; }
+  if(rm){ const rows=JSON.parse(JSON.stringify(dayMgr(d))); rows.splice(+rm.dataset.mrm,1); setDayMgr(d,rows); renderDay(); return; }
+  if(ev.target.id==="mgrAsDefault"){ C.schema[d].mgr=dayMgr(d).map(m=>({r:m.r,t:m.t})); saveC(); toast("Turni manager salvati come tipo del "+DAYS[d].toLowerCase()+": verranno proposti ogni settimana"); } });
+$("dayNote").addEventListener("input",ev=>{ W.note=W.note||{}; W.note[curDay]=ev.target.value; saveW(); });
 /* salva settimana */
 function renderSaved(){ $("saveWeekBtn").textContent=W.saved?"Riapri per modifiche":"Salva settimana";
   $("savedBox").innerHTML=W.saved?'<div class="okbox"><b>✓ Settimana salvata</b> il '+esc(new Date(W.saved).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"}))+'. È definitiva: il generatore non cambia nessuna casella. Puoi ancora toccare una casella per correggerla.</div>':""; }
