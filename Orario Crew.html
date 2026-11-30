@@ -130,7 +130,18 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px}
 .empty-state{padding:30px;text-align:center;color:var(--muted)}
 @media (max-width:600px){h1{font-size:1.5rem}.weeknav strong{min-width:0;font-size:.95rem}}
 /* --- schema e lineare --- */
-.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px}
+.stab{width:100%;border-collapse:collapse}
+.stab th{font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:4px 3px;border-bottom:1px solid var(--line2)}
+.stab td{padding:3px;border-bottom:1px solid var(--line2);text-align:left}
+.stab tr.sub td{border-bottom:1px solid var(--line2);padding-top:0}
+.stab select{font:600 13px var(--f-mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 2px}
+.stab select.pos{font-family:var(--f-body);width:100%}
+.mini{font:600 11px var(--f-body);background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:4px 6px;cursor:pointer;white-space:nowrap}
+.mini:hover{color:var(--accent);border-color:var(--accent)}
+.howto{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.howto>div{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.howto b{font-family:var(--f-disp)}
 .dcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .dcard h3{font-family:var(--f-disp);font-size:1.05rem;margin:0;display:flex;justify-content:space-between;align-items:baseline}
 .dcard h3 small{font:500 12px var(--f-body);color:var(--muted)}
@@ -270,11 +281,15 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
     <div class="bar" style="justify-content:space-between">
       <h2>Schema turni di ogni giorno</h2>
       <div class="bar">
-        <button class="btn" id="learnBtn">Ricava dalla settimana visualizzata</button>
         <button class="btn" id="copyMonBtn">Copia lunedì su mar–gio</button>
       </div>
     </div>
-    <p class="note">La «lineare» tipo di ogni giorno: in che ordine entrano le persone, in quale posizione e quante per turno. Scegli gli orari dai menu (inizio → fine); per un turno spezzato usa la seconda coppia di orari. «Qualsiasi» = va bene chiunque. I turni manager servono solo come riferimento nella Lineare: lì scegli il nome del manager di ogni giorno.</p>
+    <p class="note" style="max-width:none">Qui scrivi <b>quali turni servono ogni giorno</b>, non chi li fa: i nomi li mette il programma quando premi «Genera orario». Ogni riga è un turno: <b>Entra</b> e <b>Esce</b> (orario), <b>Postazione</b> e <b>quante persone</b> fanno quel turno.<br>Esempio: «Entra 12 · Esce 16 · Cucina · 2» = due persone in cucina dalle 12 alle 16.</p>
+    <div class="howto">
+      <div><b>A · Parti dallo schema di Faenza</b><span class="note">I turni della week 49 (30/11–06/12), già con le postazioni. Poi cambi solo quello che serve.</span><button class="btn primary" id="schemaSample">Usa lo schema di Faenza</button></div>
+      <div><b>B · Copia da una settimana già fatta</b><span class="note">Apri una settimana completa nella scheda Settimana (con ◀ ▶), poi torna qui e premi il pulsante.</span><button class="btn" id="learnBtn">Ricava dalla settimana visualizzata</button></div>
+      <div><b>C · Crealo dai numeri di MyStore</b><span class="note">Inserisci quante persone servono ogni ora (più sotto) e il programma crea i turni da solo.</span><button class="btn" id="openAuto">Apri</button></div>
+    </div>
     <details class="guide" id="autoBox">
       <summary style="cursor:pointer;font:700 1.05rem var(--f-disp)">Crea lo schema in automatico (dal fabbisogno orario di MyStore)</summary>
       <p class="note" style="margin:0">1) Per ogni ora scegli quante persone di crew servono: le trovi in MyStore → Gestione Cassa → Pianificazione → <b>Pianificazione Vendite Orarie</b> (colonna «Crew hours»). La tabella parte già compilata con lo schema di adesso.<br>2) Imposta l'ordine delle postazioni: la 1ª persona in turno va in questa postazione, la 2ª in quella dopo, e così via.<br>3) Premi «Crea schema automatico»: per ogni giorno il programma crea i turni con ingressi sfalsati e la postazione di ognuno. I turni manager restano come sono.</p>
@@ -304,7 +319,7 @@ tr.grp td{background:var(--bg);font:700 11px var(--f-body);letter-spacing:.08em;
   <section class="section" id="tab-staff" hidden>
     <div class="bar" style="justify-content:space-between">
       <h2>Personale e disponibilità</h2>
-      <div class="bar"><button class="btn" id="bkSave">Salva copia dati</button><label class="btn" for="bkLoad">Carica copia dati</label><input type="file" id="bkLoad" accept=".json,application/json" hidden><button class="btn primary" id="addEmp">Aggiungi dipendente</button></div>
+      <div class="bar"><button class="btn" id="addSampleStaff" hidden>Aggiungi chi manca (personale di Faenza)</button><button class="btn" id="bkSave">Salva copia dati</button><label class="btn" for="bkLoad">Carica copia dati</label><input type="file" id="bkLoad" accept=".json,application/json" hidden><button class="btn primary" id="addEmp">Aggiungi dipendente</button></div>
     </div>
     <p class="note">Reparto: tocca uno o più reparti (es. Cucina + Front). Nessuno selezionato = va bene ovunque. Turno min/max: quante ore può durare un turno (8 o più = può fare i doppi). Giorni max 6 = almeno 1 riposo. Disponibilità e turno fisso si scelgono dal menu di ogni giorno.</p>
     <div class="panel scroll"><table class="ed" id="staffTable"></table></div>
@@ -675,10 +690,9 @@ function renderDay(){
   renderMgrPanel();
 }
 
-function shiftSelects(d,k,i,t){ const iv=parseCell(t); const a=iv[0]||[12,16], b=iv[1];
+function shiftSelects(d,k,i,t){ const iv=parseCell(t); const a=iv[0]||[12,16];
   const at='data-d="'+d+'" data-k="'+k+'" data-i="'+i+'"';
-  return timeSel('class="tm" '+at+' data-f="a1" aria-label="Inizio"',a[0])+'<span>→</span>'+timeSel('class="tm" '+at+' data-f="b1" aria-label="Fine"',a[1])+
-    (k==="crew"?'<span title="Turno spezzato">+</span>'+timeSel('class="tm2" '+at+' data-f="a2" aria-label="Inizio 2° turno"',b?b[0]:null,"—")+timeSel('class="tm2" '+at+' data-f="b2" aria-label="Fine 2° turno"',b?b[1]:null,"—"):""); }
+  return '<td>'+timeSel('class="tm" '+at+' data-f="a1" aria-label="Entra"',a[0])+'</td><td>'+timeSel('class="tm" '+at+' data-f="b1" aria-label="Esce"',a[1])+'</td>'; }
 const DEFAULT_DEPLOY=["Cucina","Front","Cucina","Drive","Front","Patate","Cucina","Beverage","Front","Drive","Cucina","Front","Patate","Cucina","Front","Drive","Beverage","Cucina","Front","Front"];
 function needFromSchema(){ return C.schema.map((day,d)=>{ const a=schemaCov(d); const out=[]; for(let i=0;i<NH;i++)out.push(Math.round((a[i*2]+a[i*2+1])/2)); return out; }); }
 function renderAuto(){
@@ -728,18 +742,25 @@ function buildDay(need,L,deploy,d){ // need: 24 valori (ore 6..29)
 }
 function renderSchema(){
   try{renderAuto();}catch(e){console.error(e);}
-  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#schemaDays"))return;
+  $("schemaSample").closest("div").hidden=!window.OC_SAMPLE;
+  if(document.activeElement&&document.activeElement.tagName==="INPUT"&&document.activeElement.closest("#schemaDays"))return;
   let tp=0,th=0;
   $("schemaDays").innerHTML=C.schema.map((day,d)=>{ let np=0,nh=0;
     const crew=day.crew.map((s,i)=>{ const iv=parseCell(s.t); np+=+s.n||0; nh+=hoursOf(iv)*(+s.n||0);
-      return '<div class="srow"><span class="sw cell '+cls(s.t)+'" style="min-width:0;width:10px;margin:0;padding:0"></span>'+shiftSelects(d,"crew",i,s.t)+
-        '<select class="sp" data-d="'+d+'" data-k="crew" data-i="'+i+'" data-f="r" aria-label="Posizione">'+POS.map(o=>'<option value="'+o+'"'+((s.r||"")===o?" selected":"")+'>'+(o||"Qualsiasi")+'</option>').join("")+'</select>'+
-        '<select class="sp" style="width:52px" data-d="'+d+'" data-k="crew" data-i="'+i+'" data-f="n" aria-label="Persone">'+[1,2,3,4,5,6,7,8].map(n=>'<option'+((+s.n||1)===n?" selected":"")+'>'+n+'</option>').join("")+'</select>'+
-        '<button class="x" data-rm="crew" data-d="'+d+'" data-i="'+i+'" aria-label="Togli turno">×</button></div>'; }).join("");
+      const at='data-d="'+d+'" data-k="crew" data-i="'+i+'"';
+      let h='<tr>'+shiftSelects(d,"crew",i,s.t)+
+        '<td><select class="pos" '+at+' data-f="r" aria-label="Postazione">'+POS.map(o=>'<option value="'+o+'"'+((s.r||"")===o?" selected":"")+'>'+(o||"Qualsiasi")+'</option>').join("")+'</select></td>'+
+        '<td><select '+at+' data-f="n" aria-label="Quante persone">'+[1,2,3,4,5,6,7,8,9,10].map(n=>'<option'+((+s.n||1)===n?" selected":"")+'>'+n+'</option>').join("")+'</select></td>'+
+        '<td style="white-space:nowrap">'+(iv[1]?'':'<button class="mini" data-split="'+i+'" data-d="'+d+'" title="Aggiungi la seconda parte di un turno spezzato">+ spezzato</button> ')+'<button class="x" data-rm="crew" data-d="'+d+'" data-i="'+i+'" aria-label="Togli turno">×</button></td></tr>';
+      if(iv[1])h+='<tr class="sub"><td colspan="2" style="text-align:right"><span class="note">poi rientra</span></td><td>'+timeSel('class="tm" '+at+' data-f="a2" aria-label="Rientra alle"',iv[1][0])+' → '+timeSel('class="tm" '+at+' data-f="b2" aria-label="Esce alle"',iv[1][1])+'</td><td></td><td><button class="mini" data-unsplit="'+i+'" data-d="'+d+'">togli</button></td></tr>';
+      return h; }).join("");
     const roles=[...new Set([...MROLES,...day.mgr.map(m=>m.r)])];
-    const mgr=day.mgr.map((m,i)=>'<div class="srow"><select class="sr2" data-d="'+d+'" data-k="mgr" data-i="'+i+'" data-f="r" aria-label="Ruolo">'+roles.map(r=>'<option'+(m.r===r?" selected":"")+'>'+esc(r)+'</option>').join("")+'</select>'+shiftSelects(d,"mgr",i,m.t)+'<button class="x" data-rm="mgr" data-d="'+d+'" data-i="'+i+'" aria-label="Togli manager">×</button></div>').join("");
+    const mgr=day.mgr.map((m,i)=>'<tr><td><select class="pos" data-d="'+d+'" data-k="mgr" data-i="'+i+'" data-f="r" aria-label="Ruolo">'+roles.map(r=>'<option'+(m.r===r?" selected":"")+'>'+esc(r)+'</option>').join("")+'</select></td>'+shiftSelects(d,"mgr",i,m.t)+'<td><button class="x" data-rm="mgr" data-d="'+d+'" data-i="'+i+'" aria-label="Togli manager">×</button></td></tr>').join("");
     tp+=np; th+=nh;
-    return '<div class="dcard"><h3>'+DAYS[d]+'<small>'+np+' crew · '+nh.toFixed(1)+' h</small></h3><div class="lab">Turni manager</div>'+mgr+'<button class="add" data-add="mgr" data-d="'+d+'">+ turno manager</button><div class="lab">Turni crew in ordine di entrata</div>'+crew+'<button class="add" data-add="crew" data-d="'+d+'">+ turno crew</button></div>'; }).join("");
+    return '<div class="dcard"><h3>'+DAYS[d]+'<small>'+np+' persone · '+nh.toFixed(1)+' ore</small></h3>'+
+      '<table class="stab"><thead><tr><th>Entra</th><th>Esce</th><th>Postazione</th><th>Persone</th><th></th></tr></thead><tbody>'+(crew||'<tr><td colspan="5" class="note">Nessun turno: premi «+ aggiungi turno».</td></tr>')+'</tbody></table>'+
+      '<div class="bar"><button class="add" style="flex:1" data-add="crew" data-d="'+d+'">+ aggiungi turno</button><button class="mini" data-copyall="'+d+'">Copia su tutti i giorni</button></div>'+
+      '<details><summary class="lab" style="cursor:pointer">Turni manager tipo ('+day.mgr.length+') · facoltativo</summary><p class="note" style="margin:4px 0">Vengono proposti nella Lineare del giorno, dove scegli anche il nome. Non contano nelle ore.</p><table class="stab"><thead><tr><th>Ruolo</th><th>Entra</th><th>Esce</th><th></th></tr></thead><tbody>'+mgr+'</tbody></table><button class="add" style="width:100%;margin-top:6px" data-add="mgr" data-d="'+d+'">+ turno manager</button></details></div>'; }).join("");
   const disp=C.roster.filter(e=>e.attivo!==false&&!isMgr(e)).reduce((a,e)=>a+(+e.ore||0),0);
   if(!tp){ $("schemaTot").innerHTML='<div class="alert">Lo schema è vuoto: il programma non sa quali turni servono. '+(window.OC_SAMPLE?'Premi «Carica i dati di Faenza» in alto, ':'Carica una copia dei dati dal Personale, ')+'oppure apri una settimana già fatta e premi «Ricava dalla settimana visualizzata», oppure aggiungi i turni con «+ turno crew».</div>'; return; }
   $("schemaTot").innerHTML='<div class="'+(th>disp?"alert":"okbox")+'">Schema crew settimanale: <b>'+tp+' turni, '+th.toFixed(1)+' ore</b>. Ore di contratto della crew attiva: <b>'+disp+'</b>. '+(th>disp?'Mancano '+(th-disp).toFixed(1)+' ore: alcuni turni resteranno scoperti.':'Restano '+(disp-th).toFixed(1)+' ore: alcune persone resteranno sotto contratto.')+'</div>';
@@ -757,6 +778,7 @@ function fixOpts(e,d,cur){ const set=new Set(["","R"]);
   return [...set].map(v=>'<option value="'+esc(v)+'"'+(v===(cur||"")?" selected":"")+'>'+(v===""?"—":esc(v))+'</option>').join(""); }
 const numOpts=(arr,cur,blank)=>(blank!=null?'<option value="">'+blank+'</option>':'')+arr.map(n=>'<option value="'+n+'"'+(String(cur)===String(n)?" selected":"")+'>'+String(n).replace(".",",")+'</option>').join("");
 function renderStaff(){
+  $("addSampleStaff").hidden=!window.OC_SAMPLE;
   if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#staffTable")&&document.activeElement.tagName==="INPUT")return;
   $("ruleRest").value=(C.rules||{}).minRest??11; $("ruleDays").value=(C.rules||{}).maxDays??6;
   const hrs=[];for(let x=0;x<=48;x+=0.5)hrs.push(x);
@@ -854,14 +876,18 @@ function sortMgr(day){ day.mgr.sort((a,b)=>{const x=parseCell(a.t),y=parseCell(b
 $("schemaDays").addEventListener("change",ev=>{ const i=ev.target; if(!i.dataset.k)return; const d=+i.dataset.d, k=i.dataset.k; const it=C.schema[d][k][+i.dataset.i]; const f=i.dataset.f;
   if(f==="n")it.n=Math.max(1,+i.value||1);
   else if(f==="r")it.r=i.value;
-  else { const q=sel=>{const el=i.parentNode.querySelector('[data-f="'+sel+'"]'); return el&&el.value!==""?+el.value:null;};
+  else { const q=sel=>{const el=$("schemaDays").querySelector('[data-d="'+d+'"][data-k="'+k+'"][data-i="'+i.dataset.i+'"][data-f="'+sel+'"]'); return el&&el.value!==""?+el.value:null;};
     let a1=q("a1"),b1=q("b1"),a2=q("a2"),b2=q("b2");
     if(b1<=a1)b1=a1+4;
     const iv=[[a1,b1]]; if(a2!=null&&b2!=null&&b2>a2&&a2>=b1)iv.push([a2,b2]);
     it.t=norm(iv); if(k==="crew")sortCrew(C.schema[d]); else sortMgr(C.schema[d]); }
   saveC(); setTimeout(()=>{renderSchema();renderWeek();renderDay();},0); });
 $("schemaDays").addEventListener("click",ev=>{ const a=ev.target.closest("[data-add]"), r=ev.target.closest("[data-rm]");
-  if(a){ const d=+a.dataset.d; if(a.dataset.add==="crew"){C.schema[d].crew.push({t:"12/16",r:"",n:1});sortCrew(C.schema[d]);} else {C.schema[d].mgr.push({r:"ASSISTANT",t:"12.30/21"});sortMgr(C.schema[d]);} saveC(); renderSchema(); renderDay(); }
+  const sp=ev.target.closest("[data-split]"), us=ev.target.closest("[data-unsplit]"), ca=ev.target.closest("[data-copyall]");
+  if(sp||us){ const d=+(sp||us).dataset.d, it=C.schema[d].crew[+(sp?sp.dataset.split:us.dataset.unsplit)]; const iv=parseCell(it.t);
+    if(sp&&iv.length===1)iv.push([iv[0][1]+1,Math.min(iv[0][1]+5,30)]); if(us)iv.splice(1); it.t=norm(iv); saveC(); renderSchema(); renderWeek(); return; }
+  if(ca){ armed(ca,"Copia su tutti i giorni",()=>{ const d=+ca.dataset.copyall; for(let x=0;x<7;x++)if(x!==d)C.schema[x].crew=JSON.parse(JSON.stringify(C.schema[d].crew)); saveC(); renderAll(); toast("Turni del "+DAYS[d].toLowerCase()+" copiati su tutti i giorni"); }); return; }
+  if(a){ const d=+a.dataset.d; if(a.dataset.add==="crew"){ const cr=C.schema[d].crew; const lastSt=cr.length?Math.max(...cr.map(x=>startOf(parseCell(x.t))||8)):7; const st=Math.min(lastSt+1,26); C.schema[d].crew.push({t:fShift(st,Math.min(st+4,30)),r:"",n:1});sortCrew(C.schema[d]);} else {C.schema[d].mgr.push({r:"ASSISTANT",t:"12.30/21"});sortMgr(C.schema[d]);} saveC(); renderSchema(); renderDay(); }
   if(r){ C.schema[+r.dataset.d][r.dataset.rm].splice(+r.dataset.i,1); saveC(); renderSchema(); renderWeek(); renderDay(); } });
 $("learnBtn").onclick=()=>armed($("learnBtn"),"Ricava dalla settimana visualizzata",()=>{
   let tot=0; const sch=C.schema.map((day,d)=>{ const cnt={}, mg=[];
@@ -871,6 +897,10 @@ $("learnBtn").onclick=()=>armed($("learnBtn"),"Ricava dalla settimana visualizza
     const o={mgr:mg.length?mg:day.mgr,crew:Object.entries(cnt).map(([k,n])=>{const [t,r]=k.split("|");return {t,r,n};})}; sortCrew(o); sortMgr(o); return o; });
   if(!tot){toast("Questa settimana non ha turni da cui ricavare lo schema");return;}
   C.schema=sch; saveC(); renderAll(); toast("Schema ricavato dalla settimana del "+dm(fromIso(weekKey))); });
+$("schemaSample").onclick=()=>{ if(!window.OC_SAMPLE&&!C.roster.length){toast("Schema di Faenza non disponibile in questa versione");return;}
+  const b=$("schemaSample"); armed(b,"Usa lo schema di Faenza",()=>{ const S=window.OC_SAMPLE; if(!S){toast("Schema di Faenza non disponibile in questa versione");return;}
+    C.schema=JSON.parse(JSON.stringify(S.config.schema)); C.schema.forEach(x=>{x.mgr=x.mgr||[];x.crew=x.crew||[];}); saveC(); renderAll(); toast("Schema di Faenza caricato: 181 turni crew a settimana"); }); };
+$("openAuto").onclick=()=>{ const d=$("autoBox"); d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"}); };
 $("deployRow").addEventListener("change",ev=>{ const sl=ev.target.closest("[data-dep]"); if(!sl)return; C.deploy[+sl.dataset.dep]=sl.value; saveC(); });
 $("autoLen").onchange=ev=>{ C.autoLen=+ev.target.value; saveC(); };
 $("needTable").addEventListener("change",ev=>{ const sl=ev.target.closest("[data-nd]"); if(!sl)return; C.need[+sl.dataset.nd][+sl.dataset.nh]=+sl.value; sl.className=+sl.value?"":"z"; saveC(); renderAuto(); });
@@ -881,6 +911,11 @@ $("autoBuild").onclick=()=>armed($("autoBuild"),"Crea schema automatico",()=>{
 $("copyMonBtn").onclick=()=>armed($("copyMonBtn"),"Copia lunedì su mar–gio",()=>{ for(let d=1;d<4;d++)C.schema[d]=JSON.parse(JSON.stringify(C.schema[0])); saveC(); renderAll(); toast("Lunedì copiato su martedì–giovedì"); });
 
 /* personale */
+$("addSampleStaff").onclick=()=>{ const S=window.OC_SAMPLE; if(!S)return; armed($("addSampleStaff"),"Aggiungi chi manca (personale di Faenza)",()=>{
+  const key=e=>((e.cognome||"")+" "+(e.nome||"")).trim().toLowerCase().replace(/\s+/g," ");
+  const have=new Set(C.roster.map(key)); let n=0;
+  S.config.roster.forEach(e=>{ if(!have.has(key(e))){ const x=JSON.parse(JSON.stringify(e)); x.id="f"+Date.now().toString(36)+n; C.roster.push(x); n++; } });
+  saveC(); renderAll(); toast(n?"Aggiunti "+n+" dipendenti. Controlla ore e reparti.":"Ci sono già tutti"); }); };
 $("addEmp").onclick=()=>{ C.roster.push({id:"e"+Date.now().toString(36),cognome:"",nome:"Nuovo",ore:24,min:4,max:5,notte:true,attivo:true,reparto:"",manager:false,disp:E7(),fissi:E7()}); saveC(); renderAll(); };
 $("staffTable").addEventListener("change",ev=>{ const inp=ev.target; const tr=inp.closest("tr[data-i]"); if(!tr)return; const e=C.roster[+tr.dataset.i]; const f=inp.dataset.f; if(!f)return;
   if(f==="disp"||f==="fissi"){ if(!e[f])e[f]=E7(); e[f][+inp.dataset.d]=inp.value; }
