@@ -633,19 +633,19 @@ function renderDay(){
   $("dayPick").innerHTML=DSH.map((n,d)=>'<button data-day="'+d+'" aria-pressed="'+(d===curDay)+'">'+n+' '+addD(mon,d).getDate()+'</button>').join("");
   const d=curDay, k0=0, k1=SL;
   const list=lineList(d,false);
-  const cols=2+(k1-k0);
-  let h='<thead><tr><th style="text-align:left;position:sticky;left:0;background:var(--panel);z-index:2">GIORNO: '+esc(DAYS[d].toUpperCase())+' - '+dd(addD(mon,d))+'</th><th>Turno</th>';
+  const cols=1+(k1-k0);
+  let h='<thead><tr><th style="text-align:left;position:sticky;left:0;background:var(--panel);z-index:2">GIORNO: '+esc(DAYS[d].toUpperCase())+' - '+dd(addD(mon,d))+'</th>';
   for(let hr=6;hr<30;hr++)h+='<th class="h" colspan="2">'+fH(hr)+'</th>';
   h+='</tr></thead><tbody><tr class="sep"><td colspan="'+cols+'">Manager</td></tr>';
   const bar=(iv,cl)=>{let s='';for(let k=k0;k<k1;k++){const hh=H0+k/2; const on=iv.some(([a,b])=>hh>=a&&hh<b); s+='<td class="slot'+(k%2?" half":"")+(on?" on "+cl:"")+'"></td>';} return s;};
   const ML=mgrLines(d);
-  ML.forEach((m,i)=>{ h+='<tr class="mg"><td class="name">'+(i+1)+'  '+esc(m.lab)+(m.pos?'<span class="rep" style="color:var(--fg)">'+esc(m.pos)+'</span>':'')+'</td><td class="t">'+esc(m.t)+'</td>'+bar(m.iv,"")+'</tr>'; });
+  ML.forEach((m,i)=>{ h+='<tr class="mg"><td class="name">'+(i+1)+'  '+esc(m.lab)+(m.pos?'<span class="rep" style="color:var(--fg)">'+esc(m.pos)+'</span>':'')+'</td>'+bar(m.iv,"")+'</tr>'; });
   if(!ML.length)h+='<tr><td class="note" colspan="'+cols+'" style="padding:8px 10px">Nessun manager: aggiungili nel riquadro «Manager» qui sopra.</td></tr>';
   h+='<tr class="sep"><td colspan="'+cols+'">Crew · '+list.length+' persone</td></tr>';
   if(!list.length)h+='<tr><td class="empty-state" colspan="'+cols+'">Nessun turno in questo giorno. Genera l\'orario dalla scheda «Settimana».</td></tr>';
-  list.forEach((it,i)=>{ h+='<tr><td class="name">'+(i+1)+'  '+esc(it.e.cognome)+' '+esc(it.e.nome)+(it.pos?'<span class="rep">'+esc(it.pos)+'</span>':'')+'</td><td class="t">'+esc(it.t)+'</td>'+bar(it.iv,cls(it.t))+'</tr>'; });
+  list.forEach((it,i)=>{ h+='<tr><td class="name">'+(i+1)+'  '+esc(it.e.cognome)+' '+esc(it.e.nome)+(it.pos?'<span class="rep">'+esc(it.pos)+'</span>':'')+'</td>'+bar(it.iv,cls(it.t))+'</tr>'; });
   const cov=weekCov(d), need=schemaCov(d);
-  const row3=(lab,fn)=>{let s='<tr class="cov"><td class="name">'+lab+'</td><td></td>'; for(let k=k0;k<k1;k+=2){s+=fn(k);} return s+'</tr>';};
+  const row3=(lab,fn)=>{let s='<tr class="cov"><td class="name">'+lab+'</td>'; for(let k=k0;k<k1;k+=2){s+=fn(k);} return s+'</tr>';};
   h+=row3("Crew presenti",k=>{const c=Math.max(cov[k],cov[k+1]),n=Math.max(need[k],need[k+1]); const g=c-n; return '<td colspan="2" class="'+(n===0&&c===0?"":g<0?"c-bad":g>0?"c-over":"c-ok")+'">'+(c||n?c:"")+'</td>';});
   h+=row3("Da schema",k=>{const n=Math.max(need[k],need[k+1]);return '<td colspan="2">'+(n||"")+'</td>';});
   const kit=new Array(SL).fill(0), fr=new Array(SL).fill(0); for(const it of list){ if(it.pos==="Cucina")addCov(kit,it.iv,1); else if(it.pos)addCov(fr,it.iv,1); }
@@ -893,19 +893,19 @@ function lineariBook(){
   const hrs=[]; for(let hr=H0;hr<H0+NH;hr++)hrs.push(fH(hr));
   const marks=iv=>hrs.map((_,j)=>{const h=H0+j; const full=iv.some(([s,e])=>s<=h&&e>=h+1), part=iv.some(([s,e])=>s<h+1&&e>h); return full?"—":part?"-":"";});
   for(let d=0;d<7;d++){
-    const ws={}; let r=0; const W2=3+hrs.length;
+    const ws={}; let r=0; const W2=2+hrs.length;
     const hd=ST({font:{name:"Calibri",sz:10,bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"4A6572"}},alignment:{horizontal:"left",vertical:"center"}});
     for(let c=0;c<W2;c++)putCell(ws,r,c,c===0?"GIORNO: "+DAYS[d].toUpperCase()+" - "+dd(addD(mon,d)):"",hd);
     const merges=[{s:{r:0,c:0},e:{r:0,c:W2-1}}]; r++;
-    const sec=(lab)=>{ const g=ST({font:{name:"Calibri",sz:10,bold:true},fill:{fgColor:{rgb:"D9D9D9"}}}); putCell(ws,r,0,lab,g); putCell(ws,r,1,"",g); putCell(ws,r,2,"",g); hrs.forEach((h,j)=>putCell(ws,r,3+j,h,g)); r++; };
+    const sec=(lab)=>{ const g=ST({font:{name:"Calibri",sz:10,bold:true},fill:{fgColor:{rgb:"D9D9D9"}}}); putCell(ws,r,0,lab,g); putCell(ws,r,1,"",g); hrs.forEach((h,j)=>putCell(ws,r,2+j,h,g)); r++; };
     const line=(lab,pos,t,iv,color)=>{ const nm=ST({font:{name:"Calibri",sz:10},alignment:{horizontal:"left",vertical:"center"}}), pl=ST({font:{name:"Calibri",sz:9}});
-      putCell(ws,r,0,lab,nm); putCell(ws,r,1,pos,pl); putCell(ws,r,2,t,pl);
-      marks(iv).forEach((m,j)=>putCell(ws,r,3+j,m,ST({font:{name:"Calibri",sz:10,bold:true,color:{rgb:"3D6FB6"}},fill:m?{fgColor:{rgb:color}}:undefined}))); r++; };
+      putCell(ws,r,0,lab,nm); putCell(ws,r,1,pos,pl);
+      marks(iv).forEach((m,j)=>putCell(ws,r,2+j,m,ST({font:{name:"Calibri",sz:10,bold:true,color:{rgb:"3D6FB6"}},fill:m?{fgColor:{rgb:color}}:undefined}))); r++; };
     sec("MANAGER"); mgrLines(d).forEach((m,i)=>line((i+1)+"  "+m.lab+(m.pos?" – "+m.pos:""),"",m.t,m.iv,"D9EAD3"));
     sec("CREW"); lineList(d,false).forEach((it,i)=>line((i+1)+"  "+it.e.cognome+" "+it.e.nome,it.pos,it.t,it.iv,"C9DAF8"));
     const nt=(W.note&&W.note[d])||""; if(nt){ r++; putCell(ws,r,0,"NOTE: "+nt,ST({font:{name:"Calibri",sz:12,bold:true},alignment:{horizontal:"left",vertical:"top",wrapText:true},border:{}})); merges.push({s:{r,c:0},e:{r,c:W2-1}}); r++; }
     ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:r-1,c:W2-1}}); ws["!merges"]=merges;
-    ws["!cols"]=[{wch:26},{wch:13},{wch:14},...hrs.map(()=>({wch:3.6}))];
+    ws["!cols"]=[{wch:30},{wch:11},...hrs.map(()=>({wch:3.6}))];
     ws["!margins"]={left:0.2,right:0.2,top:0.3,bottom:0.3,header:0.1,footer:0.1};
     XLSX.utils.book_append_sheet(wb,ws,DSH[d]+" "+addD(mon,d).getDate());
   }
