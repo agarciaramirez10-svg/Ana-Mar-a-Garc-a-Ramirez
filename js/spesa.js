@@ -5,6 +5,7 @@ import { CATEGORIES, CATEGORY_BY_ID, guessCategory, normalize } from './categori
 import { prefs } from './store.js';
 import { sync } from './sync.js';
 import { esc, openSheet, toast } from './ui.js';
+import { hydrate, openViewer, stripHTML, wireStrip } from './photos.js';
 
 const STARTER_IDEAS = ['Latte', 'Pane', 'Uova', 'Acqua', 'Frutta', 'Caffè', 'Pasta', 'Carta igienica'];
 const UNIT = '(?:kg|g|gr|hg|l|lt|ml|cl|pz|pezzi|conf|confezioni|bottiglie|vasetti)';
@@ -190,6 +191,7 @@ export function mountSpesa(root, items, { setSubtitle }) {
           <span class="item-line"><span class="item-name">${esc(it.name)}</span>${it.quantity ? `<span class="qty">${esc(it.quantity)}</span>` : ''}</span>
           ${meta ? `<span class="item-meta">${esc(meta)}</span>` : ''}
         </button>
+        ${it.photos?.length ? `<button type="button" class="row-ph" data-action="photo" data-photo="${esc(it.photos[0])}" aria-label="Foto di ${esc(it.name)}"><img alt="" data-name="${esc(it.photos[0])}" />${it.photos.length > 1 ? `<span>${it.photos.length}</span>` : ''}</button>` : ''}
       </li>`;
   }
 
@@ -237,6 +239,7 @@ export function mountSpesa(root, items, { setSubtitle }) {
         Invia la lista</button>`;
     }
     list.innerHTML = html;
+    hydrate(list);
     renderHabits();
   }
 
@@ -250,6 +253,8 @@ export function mountSpesa(root, items, { setSubtitle }) {
       if (it) items.upsert({ id, done: !it.done });
     } else if (action === 'edit') {
       editItem(id);
+    } else if (action === 'photo') {
+      openViewer(btn.dataset.photo);
     } else if (action === 'clear') {
       clearCart();
     } else if (action === 'share') {
@@ -308,6 +313,7 @@ export function mountSpesa(root, items, { setSubtitle }) {
                   <span><span aria-hidden="true">${c.emoji}</span> ${esc(c.label)}</span></label>`,
               ).join('')}</div>
             </fieldset>
+            <div class="field"><span>Foto</span><div id="item-photos"></div><small>Per esempio la marca giusta o la confezione da comprare.</small></div>
             ${it.added_by ? `<p class="hint">Aggiunto da ${esc(it.added_by)}</p>` : ''}
             <div class="form-actions">
               <button type="button" class="btn danger" id="delete-btn">Elimina</button>
@@ -315,6 +321,21 @@ export function mountSpesa(root, items, { setSubtitle }) {
             </div>
           </form>`;
         const f = body.querySelector('#edit-form');
+        const photosBox = body.querySelector('#item-photos');
+        let photos = [...(it.photos || [])];
+        const drawPhotos = () => {
+          photosBox.innerHTML = stripHTML(photos, { editable: true, label: 'Aggiungi' });
+          hydrate(photosBox);
+        };
+        wireStrip(photosBox, {
+          get: () => photos,
+          set: (names) => {
+            photos = names;
+            items.upsert({ id, photos }); // le foto si salvano subito
+            drawPhotos();
+          },
+        });
+        drawPhotos();
         f.addEventListener('submit', (e) => {
           e.preventDefault();
           const d = new FormData(f);

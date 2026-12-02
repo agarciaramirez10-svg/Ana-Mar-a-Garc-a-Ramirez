@@ -6,14 +6,15 @@ import { mountOggi } from './oggi.js';
 import { mountCasa } from './casa.js';
 import { mountSoldi } from './soldi.js';
 import { refreshPush } from './push.js';
+import { uploadPending } from './photos.js';
 import { openSettings, STATUS_LABEL } from './settings.js';
 
 const collections = {
   shopping: new Collection('shopping', 'shopping_items', [
-    'id', 'household_id', 'name', 'quantity', 'category', 'note', 'done', 'deleted', 'added_by', 'created_at', 'updated_at',
+    'id', 'household_id', 'name', 'quantity', 'category', 'note', 'photos', 'done', 'deleted', 'added_by', 'created_at', 'updated_at',
   ]),
   notes: new Collection('notes', 'board_notes', [
-    'id', 'household_id', 'text', 'for_date', 'pinned', 'done', 'seen_by', 'author', 'deleted', 'created_at', 'updated_at',
+    'id', 'household_id', 'text', 'photos', 'for_date', 'pinned', 'done', 'seen_by', 'author', 'deleted', 'created_at', 'updated_at',
   ]),
   meals: new Collection('meals', 'dinner_menu', [
     'id', 'household_id', 'date', 'title', 'ingredients', 'deleted', 'created_at', 'updated_at',
@@ -22,7 +23,7 @@ const collections = {
     'id', 'household_id', 'name', 'emoji', 'sort', 'deleted', 'created_at', 'updated_at',
   ]),
   repairs: new Collection('repairs', 'repairs', [
-    'id', 'household_id', 'room_id', 'title', 'note', 'todos', 'to_buy', 'done', 'created_by', 'deleted', 'created_at', 'updated_at',
+    'id', 'household_id', 'room_id', 'title', 'note', 'todos', 'to_buy', 'photos', 'done', 'created_by', 'deleted', 'created_at', 'updated_at',
   ]),
   movements: new Collection('movements', 'money_movements', [
     'id', 'household_id', 'kind', 'amount_cents', 'category', 'description', 'date', 'paid_by', 'split', 'to_person', 'bill_id', 'created_by', 'deleted', 'created_at', 'updated_at',
@@ -156,6 +157,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 const clearBadge = () => navigator.clearAppBadge?.().catch(() => {});
 clearBadge();
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && clearBadge());
+
+// le foto fatte senza rete partono appena si è di nuovo collegati
+sync.addEventListener('status', () => sync.status === 'online' && uploadPending());
 
 // una volta collegati, aggiorna l'iscrizione agli avvisi di questo telefono
 sync.addEventListener('status', function once() {

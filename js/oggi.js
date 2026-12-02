@@ -8,6 +8,7 @@ import { esc, openSheet, toast } from './ui.js';
 import { dueSoon } from './soldi.js';
 import { projectCostsDue } from './risparmio.js';
 import { catOf, money } from './money.js';
+import { hydrate, openViewer, stripHTML, wireStrip } from './photos.js';
 
 const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/r/day';
 
@@ -49,6 +50,7 @@ export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle
     <section id="due"></section>
     <form class="composer card" id="composer">
       <textarea name="text" rows="2" placeholder="Lascia un messaggio… (es. ti ho lasciato il pranzo in frigo)" aria-label="Messaggio"></textarea>
+      <div id="composer-photos"></div>
       <div class="composer-row">${whenFields('today')}</div>
       <button type="submit" class="btn primary composer-send">Lascia il messaggio</button>
     </form>
@@ -82,6 +84,22 @@ export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle
   }
   wireWhen(composer);
 
+  // foto da allegare al prossimo messaggio
+  const composerPhotosBox = composer.querySelector('#composer-photos');
+  let composerPhotos = [];
+  const drawComposerPhotos = () => {
+    composerPhotosBox.innerHTML = stripHTML(composerPhotos, { editable: true, label: 'Foto' });
+    hydrate(composerPhotosBox);
+  };
+  wireStrip(composerPhotosBox, {
+    get: () => composerPhotos,
+    set: (names) => {
+      composerPhotos = names;
+      drawComposerPhotos();
+    },
+  });
+  drawComposerPhotos();
+
   // il campo cresce mentre si scrive
   textarea.addEventListener('input', () => {
     textarea.style.height = 'auto';
@@ -90,13 +108,15 @@ export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle
 
   composer.addEventListener('submit', (e) => {
     e.preventDefault();
-    const text = textarea.value.trim();
+    const text = textarea.value.trim() || (composerPhotos.length ? '📷 Foto' : '');
     if (!text) {
       textarea.focus();
       return;
     }
     const w = readWhen(composer);
-    const note = notes.upsert({ text, ...w, author: prefs.displayName || null, done: false, seen_by: null });
+    const note = notes.upsert({ text, photos: composerPhotos, ...w, author: prefs.displayName || null, done: false, seen_by: null });
+    composerPhotos = [];
+    drawComposerPhotos();
     sync.notify('message', note.id);
     textarea.value = '';
     textarea.style.height = '';
@@ -113,6 +133,7 @@ export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle
     return `
       <article class="note${n.done ? ' seen' : ''}${n.pinned ? ' pinned' : ''}" data-id="${esc(n.id)}">
         <button type="button" class="note-text" data-action="edit">${esc(n.text)}</button>
+        ${n.photos?.length ? `<div class="note-photos">${stripHTML(n.photos)}</div>` : ''}
         <footer>
           <span class="note-meta">${n.pinned ? '📌 ' : ''}${n.author ? `${esc(n.author)} · ` : ''}${esc(when(n.created_at))}</span>
           <button type="button" class="seen-btn" data-action="seen" aria-pressed="${Boolean(n.done)}">${seen}</button>
@@ -171,9 +192,12 @@ export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle
       }
     }
     board.innerHTML = html;
+    hydrate(board);
   }
 
   board.addEventListener('click', (e) => {
+    const photo = e.target.closest('[data-photo]');
+    if (photo) return openViewer(photo.dataset.photo);
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const id = btn.closest('[data-id]')?.dataset.id;
@@ -199,6 +223,7 @@ export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle
         body.innerHTML = `
           <form class="form" id="note-form">
             <textarea name="text" rows="4" class="textarea" required aria-label="Messaggio">${esc(n.text)}</textarea>
+            <div id="note-photos"></div>
             <div>${whenFields(sel, n.for_date)}</div>
             <p class="hint">${n.author ? `Scritto da ${esc(n.author)} ` : 'Scritto '}${esc(when(n.created_at))}</p>
             <div class="form-actions">
@@ -208,6 +233,21 @@ export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle
           </form>`;
         const f = body.querySelector('#note-form');
         wireWhen(f);
+        const photosBox = body.querySelector('#note-photos');
+        let photos = [...(n.photos || [])];
+        const drawPhotos = () => {
+          photosBox.innerHTML = stripHTML(photos, { editable: true, label: 'Foto' });
+          hydrate(photosBox);
+        };
+        wireStrip(photosBox, {
+          get: () => photos,
+          set: (names) => {
+            photos = names;
+            notes.upsert({ id, photos }); // le foto si salvano subito
+            drawPhotos();
+          },
+        });
+        drawPhotos();
         f.addEventListener('submit', (e) => {
           e.preventDefault();
           const text = String(new FormData(f).get('text')).trim();

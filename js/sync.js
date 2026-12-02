@@ -273,7 +273,14 @@ class Sync extends EventTarget {
   async flush(c) {
     const rows = c.pendingFor(prefs.householdId);
     if (!rows.length) return;
-    const { error } = await this.client.from(c.table).upsert(rows.map((r) => c.toRemote(r)));
+    let { error } = await this.client.from(c.table).upsert(rows.map((r) => c.toRemote(r)));
+    // se il database non ha ancora la colonna "photos", mandiamo il resto
+    if (error && /photos/.test(error.message || '')) {
+      ({ error } = await this.client.from(c.table).upsert(rows.map((r) => {
+        const { photos, ...rest } = c.toRemote(r);
+        return rest;
+      })));
+    }
     if (error) throw error;
     c.markSynced(rows);
   }

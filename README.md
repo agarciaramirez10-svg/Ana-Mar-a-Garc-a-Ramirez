@@ -38,6 +38,12 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 
 I nomi delle due persone sono in `js/money.js` (`PEOPLE`) e devono essere uguali a "Il tuo nome" nelle impostazioni dell'app.
 
+## Foto
+
+Prodotti della spesa, riparazioni e messaggi possono avere delle foto (fino a 6). Sul telefono vengono rimpicciolite (massimo 1600 px) e perdono i dati nascosti come la posizione GPS; poi finiscono nello spazio privato `foto` di Supabase, nella cartella della propria casa: solo i membri della casa possono vederle (regole in [`supabase/photos.sql`](supabase/photos.sql)).
+
+La copia di sicurezza in JSON contiene i nomi delle foto ma non le immagini.
+
 ## Avvisi sul telefono
 
 Su iPhone (iOS 16.4 o successivo, app aperta dall'icona sulla schermata Home) l'app può mandare avvisi:
@@ -85,6 +91,7 @@ js/money.js           categorie, importi, saldo tra le persone, scadenze
 js/backup.js          esportazione Excel e copia di sicurezza
 js/risparmio.js       salvadanai e progetti/corsi
 js/push.js            avvisi sul telefono
+js/photos.js          foto (rimpicciolite, salvate sul telefono e nel cloud privato)
 js/dates.js           date in italiano
 js/categories.js      reparti e riconoscimento automatico ("latte" → Latticini)
 js/store.js           salvataggio sul telefono
@@ -94,5 +101,6 @@ js/config.js          indirizzo e chiave di Supabase
 sw.js                 funzionamento offline
 supabase/schema.sql   tabelle e regole di sicurezza del database
 supabase/push.sql     tabelle e orari degli avvisi
+supabase/photos.sql   spazio privato per le foto e sue regole
 supabase/functions/   funzione del server che manda gli avvisi
 ```

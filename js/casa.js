@@ -6,6 +6,7 @@ import { capitalize, when } from './dates.js';
 import { addToShopping } from './spesa.js';
 import { prefs, stableId, uuid } from './store.js';
 import { esc, openSheet, toast } from './ui.js';
+import { hydrate, openViewer, stripHTML, wireStrip } from './photos.js';
 
 const DEFAULT_ROOMS = [
   ['Cucina', '🍳'],
@@ -117,6 +118,7 @@ export function mountCasa(root, { rooms, repairs, shopping }, { setSubtitle, set
             <span class="item-name">${esc(r.title)}</span>
             ${p || r.note ? `<span class="item-meta">${esc([p, r.note].filter(Boolean).join(' · '))}</span>` : ''}
           </button>
+          ${r.photos?.length ? `<button type="button" class="row-ph" data-photo="${esc(r.photos[0])}" aria-label="Foto di ${esc(r.title)}"><img alt="" data-name="${esc(r.photos[0])}" />${r.photos.length > 1 ? `<span>${r.photos.length}</span>` : ''}</button>` : ''}
           <span class="chev" aria-hidden="true">›</span>
         </li>`;
     };
@@ -156,6 +158,8 @@ export function mountCasa(root, { rooms, repairs, shopping }, { setSubtitle, set
     root.querySelectorAll('[data-action=open]').forEach((b) =>
       b.addEventListener('click', () => editRepair(b.closest('[data-id]').dataset.id)),
     );
+    root.querySelectorAll('.row-ph').forEach((b) => b.addEventListener('click', () => openViewer(b.dataset.photo)));
+    hydrate(root);
   }
 
   // ---------------------------------------------------------------- spesa
@@ -183,10 +187,10 @@ export function mountCasa(root, { rooms, repairs, shopping }, { setSubtitle, set
     const start = repairs.get(id);
     if (!start) return;
     // copia di lavoro: ogni modifica viene salvata subito
-    const draft = { ...start, todos: [...(start.todos || [])], to_buy: [...(start.to_buy || [])] };
+    const draft = { ...start, todos: [...(start.todos || [])], to_buy: [...(start.to_buy || [])], photos: [...(start.photos || [])] };
     const save = (patch = {}) => {
       Object.assign(draft, patch);
-      repairs.upsert({ id, title: draft.title, note: draft.note, todos: draft.todos, to_buy: draft.to_buy, done: draft.done, room_id: draft.room_id });
+      repairs.upsert({ id, title: draft.title, note: draft.note, todos: draft.todos, to_buy: draft.to_buy, photos: draft.photos, done: draft.done, room_id: draft.room_id });
     };
 
     openSheet({
@@ -231,6 +235,7 @@ export function mountCasa(root, { rooms, repairs, shopping }, { setSubtitle, set
                 ${listHTML('to_buy', draft.to_buy, 'es. guarnizione 1/2"')}
                 ${draft.to_buy.some((t) => !t.done) ? '<button type="button" class="btn" id="r-shop">🛒 Manda nella lista della spesa</button>' : ''}
               </section>
+              <div class="field"><span>📷 Foto</span><div id="r-photos"></div><small>Il guasto, il pezzo da ricomprare, un'etichetta…</small></div>
               <label class="field"><span>Note</span>
                 <textarea id="r-note" class="textarea" rows="2" placeholder="es. chiamare l'idraulico se non basta">${esc(draft.note || '')}</textarea></label>
               <p class="hint">${draft.created_by ? `Aggiunta da ${esc(draft.created_by)} ` : 'Aggiunta '}${esc(when(draft.created_at))}</p>
@@ -253,6 +258,17 @@ export function mountCasa(root, { rooms, repairs, shopping }, { setSubtitle, set
         }
 
         function wire() {
+          const photosBox = body.querySelector('#r-photos');
+          photosBox.innerHTML = stripHTML(draft.photos, { editable: true, label: 'Aggiungi' });
+          hydrate(photosBox);
+          wireStrip(photosBox, {
+            get: () => draft.photos,
+            set: (names) => {
+              save({ photos: names });
+              photosBox.innerHTML = stripHTML(draft.photos, { editable: true, label: 'Aggiungi' });
+              hydrate(photosBox);
+            },
+          });
           body.querySelector('#r-title').addEventListener('change', (e) => {
             const v = capitalize(e.target.value.trim());
             if (v) save({ title: v });
