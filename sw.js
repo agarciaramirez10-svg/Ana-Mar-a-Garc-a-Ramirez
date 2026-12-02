@@ -1,6 +1,6 @@
 // Service worker: permette di aprire l'app anche senza connessione.
 // Cambia VERSION quando pubblichi una nuova versione dei file.
-const VERSION = 'insieme-v10';
+const VERSION = 'insieme-v11';
 const SHELL = [
   './',
   './index.html',
@@ -29,7 +29,8 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // 'reload': scarica sempre i file nuovi, non quelli tenuti in memoria dal browser
+  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -47,8 +48,10 @@ self.addEventListener('fetch', (event) => {
 
   // File dell'app: prima la rete (così gli aggiornamenti arrivano subito), poi la copia salvata.
   if (url.origin === self.location.origin) {
+    // 'no-cache': chiede sempre al sito se c'è una versione nuova (così gli aggiornamenti arrivano subito)
+    const fresh = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' });
     event.respondWith(
-      fetch(req)
+      fresh
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
