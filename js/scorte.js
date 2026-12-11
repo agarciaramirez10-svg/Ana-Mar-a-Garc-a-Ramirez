@@ -7,6 +7,7 @@ import { PEOPLE } from './money.js';
 import { hydrate, stripHTML, wireStrip } from './photos.js';
 import { addToShopping } from './spesa.js';
 import { esc, openSheet, toast } from './ui.js';
+import { prefs, savePrefs } from './store.js';
 
 export const SUPPLY_CATEGORIES = [
   { id: 'medicine', label: 'Medicine', emoji: '💊', shop: 'farmacia' },
@@ -21,9 +22,30 @@ const FOR_WHOM = ['Alis', 'Casa', ...PEOPLE];
 const CHECK_OPTIONS = [
   [15, 'Ogni 2 settimane'],
   [30, 'Ogni mese'],
+  [45, 'Ogni mese e mezzo'],
   [60, 'Ogni 2 mesi'],
   [90, 'Ogni 3 mesi'],
+  [180, 'Ogni 6 mesi'],
 ];
+
+// Ogni quanti giorni controllare, in base a quanto si usa il prodotto.
+const CHECK_BY_NAME = [
+  [/dentifricio/, 45],
+  [/spazzolino/, 90],
+  [/fisiologica|aerosol/, 60],
+  [/solare/, 90],
+  [/shampoo|bagnoschiuma|detergente|sapone/, 60],
+  [/crema|pomata|pasta/, 60],
+  [/pannolin|salviett/, 30],
+  [/termometro|cerott|disinfett|garz/, 90],
+];
+const CHECK_BY_CATEGORY = { medicine: 90, primosoccorso: 90, igiene: 60, creme: 60, altro: 60 };
+
+export function suggestCheckDays(name, category) {
+  const n = normalize(name);
+  for (const [re, days] of CHECK_BY_NAME) if (re.test(n)) return days;
+  return CHECK_BY_CATEGORY[category] || 60;
+}
 
 // Elenco di partenza per Alis (si aggiunge con un tocco, poi si sistemano le scadenze).
 const STARTER = [
@@ -80,6 +102,13 @@ export function suppliesAlert(supplies) {
 let filter = 'all';
 
 export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
+  // Una volta sola: prima tutte le scorte avevano "ogni mese"; ora ognuna ha il suo ritmo.
+  // (si segna come fatto solo quando ci sono scorte, così vale anche per quelle arrivate dal cloud)
+  if (!prefs.scorteRitmi && supplies.all().length) {
+    const old = supplies.all().filter((x) => (x.check_days || 30) === 30 && suggestCheckDays(x.name, x.category) !== 30);
+    if (old.length) supplies.upsertMany(old.map((x) => ({ id: x.id, check_days: suggestCheckDays(x.name, x.category) })));
+    savePrefs({ scorteRitmi: true });
+  }
   if (filter !== 'all' && !FOR_WHOM.includes(filter)) filter = 'all';
 
   function shop(s) {
@@ -148,7 +177,7 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
     const missing = STARTER.filter(([n]) => !have.has(normalize(n)));
     if (!missing.length) return toast("L'elenco base c'è già tutto");
     supplies.upsertMany(
-      missing.map(([name, category]) => ({ name, category, for_whom: 'Alis', status: 'ok', expires: null, last_checked: null, check_days: 30, note: null, photos: [] })),
+      missing.map(([name, category]) => ({ name, category, for_whom: 'Alis', status: 'ok', expires: null, last_checked: null, check_days: suggestCheckDays(name, category), note: null, photos: [] })),
     );
     toast(`${missing.length} cose aggiunte: ora controllale e scrivi le scadenze`);
   }
@@ -157,7 +186,9 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
     const existing = id ? supplies.get(id) : null;
     const s = existing
       ? { ...existing, photos: [...(existing.photos || [])] }
-      : { name: '', category: 'medicine', for_whom: filter !== 'all' ? filter : 'Alis', status: 'ok', expires: null, last_checked: todayISO(), check_days: 30, note: '', photos: [] };
+      : { name: '', category: 'medicine', for_whom: filter !== 'all' ? filter : 'Alis', status: 'ok', expires: null, last_checked: todayISO(), check_days: suggestCheckDays('', 'medicine'), note: '', photos: [] };
+    // per una cosa nuova il ritmo dei controlli segue nome e tipo, finché non lo si sceglie a mano
+    let daysTouched = Boolean(existing);
     let current = existing;
     const persist = (patch = {}) => {
       Object.assign(s, patch);
@@ -228,9 +259,17 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
             s.check_days = Number(d.get('check_days')) || 30;
             s.expires = endOfMonth(String(d.get('expires') || '')) || null;
           };
+          const suggest = () => {
+            if (daysTouched) return;
+            s.check_days = suggestCheckDays(f.elements.name.value, s.category);
+            f.elements.check_days.value = String(s.check_days);
+          };
           f.addEventListener('change', (e) => {
             if (e.target.type === 'radio') s[e.target.name] = e.target.value;
+            if (e.target.name === 'check_days') daysTouched = true;
+            if (e.target.name === 'category') suggest();
           });
+          f.elements.name.addEventListener('input', suggest);
           const need = () => {
             read();
             if (s.name.trim()) return true;
