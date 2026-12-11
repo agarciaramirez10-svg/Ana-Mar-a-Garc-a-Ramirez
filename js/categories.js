@@ -9,6 +9,7 @@ export const CATEGORIES = [
   { id: 'bevande', label: 'Bevande', emoji: '🥤' },
   { id: 'casa', label: 'Casa e pulizia', emoji: '🧽' },
   { id: 'igiene', label: 'Igiene e cura', emoji: '🧴' },
+  { id: 'farmacia', label: 'Farmacia', emoji: '💊' },
   { id: 'altro', label: 'Altro', emoji: '🛒' },
 ];
 
@@ -19,11 +20,12 @@ const KEYWORDS = {
   pane: 'pane panini pancarre pan carre piadina piadine crackers cracker grissini taralli fette biscottate biscotti brioche cornetti croissant torta crostata dolci cioccolato cioccolata merendine pandoro panettone focaccia',
   carne: 'carne pollo petto di pollo cosce tacchino manzo vitello maiale agnello salsiccia salsicce macinato hamburger bistecca bistecche fettine arrosto cotolette prosciutto prosciutto cotto prosciutto crudo salame mortadella speck bresaola wurstel pancetta guanciale pesce salmone merluzzo orata branzino spigola gamberi gamberetti cozze vongole calamari polpo',
   latticini: 'latte yogurt yoghurt burro formaggio formaggi mozzarella mozzarelle parmigiano grana ricotta mascarpone stracchino crescenza panna uova uovo gorgonzola pecorino scamorza provola emmental fontina',
-  dispensa: 'pasta spaghetti penne fusilli rigatoni lasagne gnocchi riso farina zucchero sale olio olio extravergine aceto passata pelati sugo pesto tonno legumi fagioli ceci lenticchie piselli in scatola mais caffe cialde capsule te the camomilla cereali fiocchi d avena miele marmellata nutella crema spalmabile spezie pepe origano brodo dado lievito maionese ketchup senape olive capperi',
+  dispensa: 'pasta spaghetti penne fusilli rigatoni lasagne gnocchi riso farina zucchero sale olio olio extravergine aceto passata pelati sugo pesto tonno legumi fagioli ceci lenticchie piselli in scatola mais caffe cialde capsule te the camomilla cereali fiocchi d avena miele marmellata nutella spezie pepe origano brodo dado lievito maionese ketchup senape olive capperi',
   surgelati: 'surgelati surgelato surgelata gelato gelati ghiaccio bastoncini spinaci surgelati piselli surgelati pizza surgelata minestrone',
   bevande: 'acqua acqua frizzante acqua naturale vino birra birre succo succhi coca cola aranciata bibite bibita spumante prosecco tonica sprite energy drink',
   casa: 'detersivo detersivi ammorbidente candeggina varechina sgrassatore anticalcare spugna spugne carta cucina scottex rotoloni sacchetti sacchi spazzatura sacchi immondizia pellicola alluminio carta forno lavastoviglie pastiglie lavastoviglie brillantante piatti di carta bicchieri di plastica tovaglioli lampadina lampadine pile batterie insetticida deodorante per ambienti',
-  igiene: 'shampoo balsamo bagnoschiuma docciaschiuma sapone dentifricio spazzolino collutorio filo interdentale deodorante carta igienica assorbenti rasoi rasoio schiuma da barba crema crema mani cotone cotton fioc dischetti salviette fazzoletti cerotti struccante pannolini',
+  farmacia: 'farmacia medicina medicine tachipirina paracetamolo brufen nurofen ibuprofene moment oki aspirina sciroppo antibiotico supposte vitamine vitamina fermenti lattici termometro cerotti garze disinfettante acqua ossigenata soluzione fisiologica aerosol collirio gocce pomata antistaminico antipiretico',
+  igiene: 'shampoo balsamo bagnoschiuma docciaschiuma sapone dentifricio spazzolino collutorio filo interdentale deodorante carta igienica assorbenti rasoi rasoio schiuma da barba crema crema mani cotone cotton fioc dischetti salviette fazzoletti struccante pannolini idratante detergente bagnetto talco pasta lenitiva olio corpo',
 };
 
 export function normalize(text) {
@@ -80,6 +82,12 @@ const PHRASE_LIST = [
   ['filo interdentale', 'igiene'],
   ['schiuma da barba', 'igiene'],
   ['crema mani', 'igiene'],
+  ['crema detergente', 'igiene'],
+  ['crema corpo', 'igiene'],
+  ['crema viso', 'igiene'],
+  ['crema per la pelle', 'igiene'],
+  ['detergente piatti', 'casa'],
+  ['detergente pavimenti', 'casa'],
   ['cotton fioc', 'igiene'],
 ];
 

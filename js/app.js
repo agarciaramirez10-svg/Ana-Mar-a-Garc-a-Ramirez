@@ -4,6 +4,7 @@ import { mountSpesa } from './spesa.js';
 import { mountMenu } from './menu.js';
 import { mountOggi } from './oggi.js';
 import { mountCasa } from './casa.js';
+import { mountScorte } from './scorte.js';
 import { mountSoldi } from './soldi.js';
 import { refreshPush } from './push.js';
 import { uploadPending } from './photos.js';
@@ -40,6 +41,9 @@ const collections = {
   savings: new Collection('savings', 'savings_entries', [
     'id', 'household_id', 'goal_id', 'amount_cents', 'person', 'date', 'note', 'deleted', 'created_at', 'updated_at',
   ]),
+  supplies: new Collection('supplies', 'supplies', [
+    'id', 'household_id', 'name', 'category', 'for_whom', 'status', 'expires', 'last_checked', 'check_days', 'note', 'photos', 'deleted', 'created_at', 'updated_at',
+  ]),
   projects: new Collection('projects', 'projects', [
     'id', 'household_id', 'name', 'emoji', 'for_whom', 'paid_by', 'costs', 'done', 'deleted', 'created_at', 'updated_at',
   ]),
@@ -56,7 +60,7 @@ const ICONS = {
 const TABS = [
   { id: 'oggi', label: 'Oggi', mount: (el) => mountOggi(el, collections, { setSubtitle }) },
   { id: 'spesa', label: 'Spesa', mount: mountSpesaTab },
-  { id: 'casa', label: 'Casa', mount: (el, sub) => mountCasa(el, { rooms: collections.rooms, repairs: collections.repairs, shopping: collections.shopping }, { setSubtitle, setTitle }, sub) },
+  { id: 'casa', label: 'Casa', mount: mountCasaTab },
   { id: 'soldi', label: 'Soldi', mount: (el, sub) => mountSoldi(el, { movements: collections.movements, bills: collections.bills, budgets: collections.budgets, goals: collections.goals, savings: collections.savings, projects: collections.projects, everything: collections }, { setSubtitle }, sub) },
 ];
 
@@ -64,6 +68,22 @@ const view = document.getElementById('view');
 const title = document.getElementById('page-title');
 const subtitle = document.getElementById('page-subtitle');
 let unmount = null;
+
+function mountCasaTab(el, sub) {
+  const casa = () => mountCasa(el, { rooms: collections.rooms, repairs: collections.repairs, shopping: collections.shopping }, { setSubtitle, setTitle }, sub);
+  if (sub && sub !== 'scorte') return casa(); // dentro una stanza
+  const scorte = sub === 'scorte';
+  el.innerHTML = `
+    <nav class="seg tabs-seg" aria-label="Casa">
+      <a href="#casa" class="${scorte ? '' : 'on'}" ${scorte ? '' : 'aria-current="page"'}>🔧 Riparazioni</a>
+      <a href="#casa/scorte" class="${scorte ? 'on' : ''}" ${scorte ? 'aria-current="page"' : ''}>🧴 Scorte</a>
+    </nav>
+    <div id="sub"></div>`;
+  const box = el.querySelector('#sub');
+  return scorte
+    ? mountScorte(box, { supplies: collections.supplies, shopping: collections.shopping }, { setSubtitle })
+    : mountCasa(box, { rooms: collections.rooms, repairs: collections.repairs, shopping: collections.shopping }, { setSubtitle, setTitle }, null);
+}
 
 function mountSpesaTab(el, sub) {
   const cene = sub === 'cene';

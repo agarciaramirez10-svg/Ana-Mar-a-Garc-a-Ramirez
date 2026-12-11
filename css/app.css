@@ -703,6 +703,34 @@ button { cursor: pointer; }
   border: 0; background: rgb(255 255 255 / 0.18); color: #fff; font-size: 18px;
 }
 
+/* ---- scorte ---- */
+
+.filter-chips { margin: 12px 0 14px; gap: 6px; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.supply { display: flex; align-items: center; }
+.supply + .supply { border-top: 1px solid var(--line); }
+.supply-body {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 12px 11px 14px;
+  border: 0; background: none; text-align: left;
+}
+.supply-shop {
+  flex: none; width: 44px; height: 44px; margin-right: 8px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: 20px;
+}
+.pill {
+  flex: none; max-width: 46%;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--surface-2); color: var(--muted);
+}
+.pill.red { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.pill.orange { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.pill.yellow { background: color-mix(in srgb, var(--warn) 9%, transparent); color: var(--muted); }
+.pill.ok { background: var(--accent-soft); color: var(--accent); }
+.pill-line { margin: 0; }
+
 /* ---- barra delle schede ---- */
 
 .tabbar {

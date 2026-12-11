@@ -9,6 +9,7 @@ import { dueSoon } from './soldi.js';
 import { projectCostsDue } from './risparmio.js';
 import { catOf, money } from './money.js';
 import { hydrate, openViewer, stripHTML, wireStrip } from './photos.js';
+import { suppliesAlert, urgency } from './scorte.js';
 
 const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/r/day';
 
@@ -44,10 +45,11 @@ function wireWhen(form) {
   });
 }
 
-export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle }) {
+export function mountOggi(root, { notes, meals, bills, projects, supplies }, { setSubtitle }) {
   root.innerHTML = `
     <section id="dinner"></section>
     <section id="due"></section>
+    <section id="supplies-alert"></section>
     <form class="composer card" id="composer">
       <textarea name="text" rows="2" placeholder="Lascia un messaggio… (es. ti ho lasciato il pranzo in frigo)" aria-label="Messaggio"></textarea>
       <div id="composer-photos"></div>
@@ -65,6 +67,23 @@ export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle
   const board = root.querySelector('#board');
   const dinner = root.querySelector('#dinner');
   const due = root.querySelector('#due');
+  const suppliesBox = root.querySelector('#supplies-alert');
+
+  function renderSupplies() {
+    const list = suppliesAlert(supplies);
+    suppliesBox.innerHTML = list.length
+      ? `<a class="card due-card" href="#casa/scorte">
+          <span class="dinner-label">🧴 Scorte da sistemare</span>
+          ${list
+            .slice(0, 6)
+            .map((s) => {
+              const u = urgency(s);
+              return `<span class="due-line${u.level === 0 ? ' late' : ''}"><span>${esc(s.name)}${s.for_whom && s.for_whom !== 'Casa' ? ` · ${esc(s.for_whom)}` : ''}</span><span>${esc(u.text.toLowerCase())}</span></span>`;
+            })
+            .join('')}
+        </a>`
+      : '';
+  }
 
   function renderDue() {
     const list = dueSoon(bills);
@@ -265,20 +284,23 @@ export function mountOggi(root, { notes, meals, bills, projects }, { setSubtitle
   }
 
   // a mezzanotte "oggi" cambia: aggiorniamo quando l'app torna in primo piano
-  const onVisible = () => document.visibilityState === 'visible' && (render(), renderDinner(), renderDue());
+  const onVisible = () => document.visibilityState === 'visible' && (render(), renderDinner(), renderDue(), renderSupplies());
   document.addEventListener('visibilitychange', onVisible);
   notes.addEventListener('change', render);
   meals.addEventListener('change', renderDinner);
   bills.addEventListener('change', renderDue);
   projects.addEventListener('change', renderDue);
+  supplies.addEventListener('change', renderSupplies);
   render();
   renderDinner();
   renderDue();
+  renderSupplies();
   return () => {
     document.removeEventListener('visibilitychange', onVisible);
     notes.removeEventListener('change', render);
     meals.removeEventListener('change', renderDinner);
     bills.removeEventListener('change', renderDue);
     projects.removeEventListener('change', renderDue);
+    supplies.removeEventListener('change', renderSupplies);
   };
 }

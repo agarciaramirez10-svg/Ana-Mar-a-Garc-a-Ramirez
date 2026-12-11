@@ -43,6 +43,23 @@ function day(n = 0) {
   );
 }
 
+/** Giorni da a a b (date YYYY-MM-DD). */
+function daysBetween(a: string, b: string) {
+  const t = (x: string) => Date.UTC(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10));
+  return Math.round((t(b) - t(a)) / 864e5);
+}
+
+function addDaysISO(iso: string, n: number) {
+  const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n));
+  return d.toISOString().slice(0, 10);
+}
+
+/** Lunedì della settimana di oggi: serve per avvisare dei controlli una volta a settimana. */
+function weekKey(today: string) {
+  const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)));
+  return addDaysISO(today, -((d.getUTCDay() + 6) % 7));
+}
+
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
 // ---------------------------------------------------------------- chiavi
@@ -181,7 +198,7 @@ async function morning() {
     }
   }
 
-  let sent = 0;
+  let sent = await supplies(today);
   for (const [hh, ls] of lines) {
     if (!(await once(`bills:${hh}:${today}`))) continue;
     sent += await send(await subscriptions(hh, "bills"), {
@@ -189,6 +206,43 @@ async function morning() {
       body: clip(ls.join("\n"), 300),
       url: "./#soldi/scadenze",
       tag: "bills",
+    });
+  }
+  return sent;
+}
+
+/** Scorte: scadenze (30 giorni prima, 7 giorni prima, scaduta) e controlli una volta a settimana. */
+async function supplies(today: string) {
+  const { data } = await db
+    .from("supplies")
+    .select("id, household_id, name, for_whom, expires, status, last_checked, check_days")
+    .eq("deleted", false);
+  const expiring = new Map<string, string[]>();
+  const toCheck = new Map<string, string[]>();
+  const push = (m: Map<string, string[]>, hh: string, line: string) => m.set(hh, [...(m.get(hh) || []), line]);
+  for (const s of data || []) {
+    const who = s.for_whom && s.for_whom !== "Casa" ? ` (${s.for_whom})` : "";
+    if (s.expires) {
+      const left = daysBetween(today, s.expires);
+      const stage = left < 0 ? "scaduta" : left <= 7 ? "7" : left <= 30 ? "30" : null;
+      if (stage && (await once(`exp:${s.id}:${s.expires}:${stage}`))) {
+        const when = stage === "scaduta" ? "⚠️ scaduta, da ricomprare" : left === 0 ? "scade oggi" : `scade tra ${left} giorni`;
+        push(expiring, s.household_id, `${s.name}${who}: ${when}`);
+      }
+    }
+    if (!s.last_checked || addDaysISO(s.last_checked, s.check_days || 30) <= today) push(toCheck, s.household_id, `${s.name}${who}`);
+  }
+  let sent = 0;
+  for (const hh of new Set([...expiring.keys(), ...toCheck.keys()])) {
+    const lines = [...(expiring.get(hh) || [])];
+    const checks = toCheck.get(hh) || [];
+    if (checks.length && (await once(`checks:${hh}:${weekKey(today)}`))) lines.push(`🔍 Da controllare: ${checks.join(", ")}`);
+    if (!lines.length) continue;
+    sent += await send(await subscriptions(hh, "supplies"), {
+      title: "🧴 Scorte di casa",
+      body: clip(lines.join("\n"), 300),
+      url: "./#casa/scorte",
+      tag: "supplies",
     });
   }
   return sent;

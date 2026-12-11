@@ -1,0 +1,317 @@
+// Scorte di casa: medicine, igiene, creme… con scadenza, stato e controlli
+// periodici. Pensata soprattutto per non restare senza le cose di Alis.
+
+import { normalize } from './categories.js';
+import { addDays, capitalize, fromISO, todayISO } from './dates.js';
+import { PEOPLE } from './money.js';
+import { hydrate, stripHTML, wireStrip } from './photos.js';
+import { addToShopping } from './spesa.js';
+import { esc, openSheet, toast } from './ui.js';
+
+export const SUPPLY_CATEGORIES = [
+  { id: 'medicine', label: 'Medicine', emoji: '💊', shop: 'farmacia' },
+  { id: 'primosoccorso', label: 'Pronto soccorso', emoji: '🩹', shop: 'farmacia' },
+  { id: 'igiene', label: 'Igiene', emoji: '🪥', shop: 'igiene' },
+  { id: 'creme', label: 'Creme e pelle', emoji: '🧴', shop: 'igiene' },
+  { id: 'altro', label: 'Altro', emoji: '📦', shop: 'altro' },
+];
+const CAT = Object.fromEntries(SUPPLY_CATEGORIES.map((c) => [c.id, c]));
+
+const FOR_WHOM = ['Alis', 'Casa', ...PEOPLE];
+const CHECK_OPTIONS = [
+  [15, 'Ogni 2 settimane'],
+  [30, 'Ogni mese'],
+  [60, 'Ogni 2 mesi'],
+  [90, 'Ogni 3 mesi'],
+];
+
+// Elenco di partenza per Alis (si aggiunge con un tocco, poi si sistemano le scadenze).
+const STARTER = [
+  ['Tachipirina', 'medicine'],
+  ['Nurofen', 'medicine'],
+  ['Brufen', 'medicine'],
+  ['Soluzione fisiologica', 'medicine'],
+  ['Termometro', 'primosoccorso'],
+  ['Cerotti', 'primosoccorso'],
+  ['Disinfettante', 'primosoccorso'],
+  ['Dentifricio', 'igiene'],
+  ['Spazzolino', 'igiene'],
+  ['Shampoo', 'igiene'],
+  ['Crema detergente', 'creme'],
+  ['Crema per la pelle', 'creme'],
+  ['Crema solare', 'creme'],
+];
+
+const MONTHS = new Intl.DateTimeFormat('it-IT', { month: 'short', year: 'numeric' });
+const DAY_MONTH = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short' });
+const monthYear = (iso) => MONTHS.format(fromISO(iso)).replace('.', '');
+
+/** "2027-03" (campo mese) → ultimo giorno del mese "2027-03-31". */
+function endOfMonth(ym) {
+  if (!/^\d{4}-\d{2}$/.test(ym || '')) return null;
+  const [y, m] = ym.split('-').map(Number);
+  return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+}
+
+const daysBetween = (a, b) => Math.round((fromISO(b) - fromISO(a)) / 864e5);
+
+/** Quanto è urgente: 0 = scaduto/finito, 1 = in scadenza/sta finendo, 2 = da controllare, 3 = tutto ok. */
+export function urgency(s, today = todayISO()) {
+  if (s.expires && s.expires < today) return { level: 0, text: 'Scaduto', tone: 'red' };
+  if (s.status === 'out') return { level: 0, text: 'Finito', tone: 'red' };
+  if (s.expires && s.expires <= addDays(today, 30)) {
+    const d = daysBetween(today, s.expires);
+    return { level: 1, text: d === 0 ? 'Scade oggi' : `Scade tra ${d} ${d === 1 ? 'giorno' : 'giorni'}`, tone: 'orange' };
+  }
+  if (s.status === 'low') return { level: 1, text: 'Sta finendo', tone: 'orange' };
+  if (!s.last_checked || addDays(s.last_checked, s.check_days || 30) <= today) return { level: 2, text: 'Da controllare', tone: 'yellow' };
+  return { level: 3, text: s.expires ? `Scade ${monthYear(s.expires)}` : 'Ok', tone: 'ok' };
+}
+
+/** Per la scheda Oggi: scadute, finite o in scadenza entro 7 giorni. */
+export function suppliesAlert(supplies) {
+  const t = todayISO();
+  return supplies
+    .all()
+    .filter((s) => (s.expires && s.expires <= addDays(t, 7)) || s.status === 'out')
+    .sort((a, b) => (a.expires || '9999').localeCompare(b.expires || '9999'));
+}
+
+let filter = 'all';
+
+export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
+  if (filter !== 'all' && !FOR_WHOM.includes(filter)) filter = 'all';
+
+  function shop(s) {
+    const r = addToShopping(shopping, s.name, CAT[s.category]?.shop || 'altro', { note: s.for_whom && s.for_whom !== 'Casa' ? `per ${s.for_whom}` : null });
+    if (s.status === 'ok') supplies.upsert({ id: s.id, status: 'low' });
+    toast(r?.status === 'exists' ? `${s.name} è già nella spesa` : `${s.name} aggiunto alla spesa 🛒`);
+  }
+
+  function rowHTML(s) {
+    const u = urgency(s);
+    const c = CAT[s.category] || CAT.altro;
+    const meta = [s.for_whom, s.expires && u.text !== `Scade ${monthYear(s.expires)}` ? `scad. ${monthYear(s.expires)}` : ''].filter(Boolean).join(' · ');
+    return `
+      <li class="supply" data-id="${esc(s.id)}">
+        <button type="button" class="supply-body" data-act="edit">
+          <span class="mov-emoji" aria-hidden="true">${c.emoji}</span>
+          <span class="mov-main">
+            <span class="item-name">${esc(s.name)}</span>
+            <span class="item-meta">${esc(meta)}</span>
+          </span>
+          <span class="pill ${u.tone}">${esc(u.text)}</span>
+        </button>
+        ${u.level <= 1 ? `<button type="button" class="supply-shop" data-act="shop" aria-label="Metti ${esc(s.name)} nella spesa">🛒</button>` : ''}
+      </li>`;
+  }
+
+  function render() {
+    const all = supplies.all().filter((s) => filter === 'all' || s.for_whom === filter);
+    const sorted = [...all].sort((a, b) => urgency(a).level - urgency(b).level || a.name.localeCompare(b.name));
+    const urgent = sorted.filter((s) => urgency(s).level <= 1);
+    const toCheck = sorted.filter((s) => urgency(s).level === 2);
+    const rest = sorted.filter((s) => urgency(s).level === 3);
+    setSubtitle(urgent.length ? `${urgent.length} da sistemare${toCheck.length ? ` · ${toCheck.length} da controllare` : ''}` : toCheck.length ? `${toCheck.length} da controllare` : all.length ? 'Tutto a posto ✨' : 'Medicine, igiene, creme…');
+
+    let html = `
+      <div class="who-bar chips wrap filter-chips">${['all', ...FOR_WHOM]
+        .map((w) => `<button type="button" class="chip${filter === w ? ' on' : ''}" data-filter="${esc(w)}">${w === 'all' ? 'Tutti' : esc(w)}</button>`)
+        .join('')}</div>`;
+
+    if (!supplies.all().length) {
+      html += `
+        <div class="empty small">
+          <div class="empty-icon" aria-hidden="true">🧴</div>
+          <p><b>Nessuna scorta ancora.</b></p>
+          <p>Aggiungi le medicine e le cose che non devono mai mancare: l'app ti avvisa quando scadono o quando è ora di controllarle.</p>
+          <button type="button" class="btn primary wide" data-act="starter">✨ Inizia con l'elenco base per Alis</button>
+        </div>`;
+    }
+    if (urgent.length) html += `<section class="group"><h3 class="section-label">⚠️ Da sistemare</h3><ul class="items supplies">${urgent.map(rowHTML).join('')}</ul></section>`;
+    if (toCheck.length) {
+      html += `<section class="group"><div class="cart-head"><h3 class="section-label">🔍 Da controllare</h3><button type="button" class="link-btn" data-act="check-all">Tutto controllato</button></div>
+        <p class="hint">Guarda se ci sono ancora e la data sulla scatola, poi tocca la cosa per aggiornarla.</p>
+        <ul class="items supplies">${toCheck.map(rowHTML).join('')}</ul></section>`;
+    }
+    for (const c of SUPPLY_CATEGORIES) {
+      const list = rest.filter((s) => (CAT[s.category] ? s.category : 'altro') === c.id);
+      if (list.length) html += `<section class="group"><h3 class="group-title"><span aria-hidden="true">${c.emoji}</span> ${esc(c.label)} <span class="count">${list.length}</span></h3><ul class="items supplies">${list.map(rowHTML).join('')}</ul></section>`;
+    }
+    html += `<button type="button" class="share-btn" data-act="add">+ Aggiungi una scorta</button>`;
+    if (supplies.all().length) html += `<button type="button" class="link-btn past-toggle" data-act="starter">Aggiungi dall'elenco base per Alis</button>`;
+    root.innerHTML = html;
+  }
+
+  function addStarter() {
+    const have = new Set(supplies.all().map((s) => normalize(s.name)));
+    const missing = STARTER.filter(([n]) => !have.has(normalize(n)));
+    if (!missing.length) return toast("L'elenco base c'è già tutto");
+    supplies.upsertMany(
+      missing.map(([name, category]) => ({ name, category, for_whom: 'Alis', status: 'ok', expires: null, last_checked: null, check_days: 30, note: null, photos: [] })),
+    );
+    toast(`${missing.length} cose aggiunte: ora controllale e scrivi le scadenze`);
+  }
+
+  function edit(id) {
+    const existing = id ? supplies.get(id) : null;
+    const s = existing
+      ? { ...existing, photos: [...(existing.photos || [])] }
+      : { name: '', category: 'medicine', for_whom: filter !== 'all' ? filter : 'Alis', status: 'ok', expires: null, last_checked: todayISO(), check_days: 30, note: '', photos: [] };
+    let current = existing;
+    const persist = (patch = {}) => {
+      Object.assign(s, patch);
+      if (!s.name.trim()) return;
+      current = supplies.upsert({
+        ...(current ? { id: current.id } : {}),
+        name: capitalize(s.name.trim()),
+        category: s.category,
+        for_whom: s.for_whom,
+        status: s.status,
+        expires: s.expires || null,
+        last_checked: s.last_checked || null,
+        check_days: Number(s.check_days) || 30,
+        note: (s.note || '').trim() || null,
+        photos: s.photos,
+      });
+    };
+
+    openSheet({
+      title: existing ? existing.name : 'Nuova scorta',
+      render(body, close) {
+        function draw() {
+          const u = current ? urgency(current) : null;
+          body.innerHTML = `
+            <form class="form" id="supply-form">
+              ${u && u.level <= 2 ? `<p class="pill-line"><span class="pill ${u.tone}">${esc(u.text)}</span></p>` : ''}
+              <label class="field"><span>Cosa</span><input name="name" value="${esc(s.name)}" placeholder="es. Tachipirina sciroppo" autocapitalize="sentences" required /></label>
+              <div class="field"><span>Per chi</span>${seg('for_whom', FOR_WHOM.map((p) => [p, p]), s.for_whom)}</div>
+              <fieldset class="field"><legend>Tipo</legend><div class="cat-grid compact">${SUPPLY_CATEGORIES.map(
+                (c) => `<label class="cat-opt"><input type="radio" name="category" value="${c.id}" ${c.id === s.category ? 'checked' : ''} /><span><span class="cat-emoji" aria-hidden="true">${c.emoji}</span>${esc(c.label)}</span></label>`,
+              ).join('')}</div></fieldset>
+              <label class="field"><span>Scadenza (mese e anno scritti sulla scatola)</span>
+                <input type="month" name="expires" value="${esc(s.expires ? s.expires.slice(0, 7) : '')}" />
+                <small>Vuoto se non scade. Ti avviso 30 giorni prima, 7 giorni prima e quando è scaduta.</small></label>
+              <div class="field"><span>Quanto ne resta</span>${seg('status', [['ok', '✅ C’è'], ['low', '🟠 Sta finendo'], ['out', '🔴 Finito']], s.status)}</div>
+              <label class="field"><span>Controllare</span>
+                <select name="check_days" class="select">${CHECK_OPTIONS.map(([d, l]) => `<option value="${d}" ${Number(s.check_days) === d ? 'selected' : ''}>${l}</option>`).join('')}</select>
+                <small>${s.last_checked ? `Ultimo controllo: ${esc(DAY_MONTH.format(fromISO(s.last_checked)))}` : 'Mai controllato'}</small></label>
+              <div class="field"><span>📷 Foto della confezione</span><div id="supply-photos"></div></div>
+              <label class="field"><span>Nota</span><input name="note" value="${esc(s.note || '')}" placeholder="es. dosaggio per 15 kg, sta nell'armadietto del bagno" /></label>
+              <p class="form-error" id="supply-error" hidden></p>
+              <div class="stack">
+                <button type="button" class="btn" data-do="checked">✓ Controllato oggi: è tutto a posto</button>
+                <button type="button" class="btn" data-do="rebought">🔄 Ricomprato: nuova confezione</button>
+                <button type="button" class="btn" data-do="shop">🛒 Metti nella spesa</button>
+              </div>
+              <div class="form-actions">
+                ${existing ? '<button type="button" class="btn danger" data-do="delete">Elimina</button>' : ''}
+                <button type="submit" class="btn primary">${existing ? 'Salva' : 'Aggiungi'}</button>
+              </div>
+            </form>`;
+          const f = body.querySelector('#supply-form');
+          const photosBox = body.querySelector('#supply-photos');
+          photosBox.innerHTML = stripHTML(s.photos, { editable: true, label: 'Aggiungi' });
+          hydrate(photosBox);
+          wireStrip(photosBox, {
+            get: () => s.photos,
+            set: (names) => {
+              persist({ photos: names });
+              photosBox.innerHTML = stripHTML(s.photos, { editable: true, label: 'Aggiungi' });
+              hydrate(photosBox);
+            },
+          });
+          const read = () => {
+            const d = new FormData(f);
+            s.name = String(d.get('name') || '');
+            s.note = String(d.get('note') || '');
+            s.check_days = Number(d.get('check_days')) || 30;
+            s.expires = endOfMonth(String(d.get('expires') || '')) || null;
+          };
+          f.addEventListener('change', (e) => {
+            if (e.target.type === 'radio') s[e.target.name] = e.target.value;
+          });
+          const need = () => {
+            read();
+            if (s.name.trim()) return true;
+            const err = body.querySelector('#supply-error');
+            err.textContent = 'Scrivi cosa è (es. Tachipirina).';
+            err.hidden = false;
+            f.elements.name.focus();
+            return false;
+          };
+          f.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!need()) return;
+            persist();
+            close();
+          });
+          f.addEventListener('click', (e) => {
+            const act = e.target.closest('[data-do]')?.dataset.do;
+            if (!act) return;
+            if (act === 'delete') {
+              supplies.remove(existing.id);
+              close();
+              toast(`${existing.name} eliminato`, { action: 'Annulla', onAction: () => supplies.upsert({ id: existing.id, deleted: false }) });
+              return;
+            }
+            if (!need()) return;
+            if (act === 'checked') {
+              persist({ last_checked: todayISO(), status: s.status === 'out' ? 'out' : s.status });
+              toast('Segnato come controllato ✓');
+              close();
+            } else if (act === 'rebought') {
+              persist({ status: 'ok', last_checked: todayISO(), expires: null });
+              toast('Ora scrivi la scadenza della nuova confezione');
+              draw();
+              body.querySelector('[name=expires]')?.focus();
+            } else if (act === 'shop') {
+              persist();
+              shop(current);
+              close();
+            }
+          });
+        }
+        draw();
+      },
+    });
+  }
+
+  function seg(name, options, value) {
+    return `<div class="seg small" role="radiogroup">${options
+      .map(([v, l]) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${v === value ? 'checked' : ''} /><span>${esc(l)}</span></label>`)
+      .join('')}</div>`;
+  }
+
+  function onClick(e) {
+    const chip = e.target.closest('[data-filter]');
+    if (chip) {
+      filter = chip.dataset.filter;
+      return render();
+    }
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const id = b.closest('[data-id]')?.dataset.id;
+    const act = b.dataset.act;
+    if (act === 'edit') edit(id);
+    else if (act === 'add') edit(null);
+    else if (act === 'starter') addStarter();
+    else if (act === 'shop') {
+      const s = supplies.get(id);
+      if (s) shop(s);
+    } else if (act === 'check-all') {
+      const list = supplies.all().filter((s) => (filter === 'all' || s.for_whom === filter) && urgency(s).level === 2);
+      supplies.upsertMany(list.map((s) => ({ id: s.id, last_checked: todayISO() })));
+      toast(`${list.length} ${list.length === 1 ? 'cosa controllata' : 'cose controllate'} ✓`);
+    }
+  }
+
+  root.addEventListener('click', onClick);
+  supplies.addEventListener('change', render);
+  render();
+  return () => {
+    root.removeEventListener('click', onClick);
+    supplies.removeEventListener('change', render);
+  };
+}
+

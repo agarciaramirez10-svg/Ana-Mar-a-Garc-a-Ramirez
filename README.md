@@ -11,6 +11,7 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 | ☀️ Oggi | ✅ Bacheca di casa: messaggi per oggi, per un altro giorno o fissati, con "visto"; cena di stasera; scorciatoia per Google Calendar |
 | 🛒 Spesa | ✅ Lista per reparto, quantità ("2 latte"), note, prodotti abituali, suggerimenti, "nel carrello", invio della lista |
 | 🍽️ Cene | ✅ Menu della settimana (nella scheda Spesa), con ingredienti che vanno nella lista in un tocco |
+| 🧴 Scorte | ✅ (in Casa) Medicine, igiene e creme con scadenza, stato (c'è / sta finendo / finito), controlli periodici, elenco base per Alis, foto; avvisi al mattino per scadenze e controlli |
 | 🏠 Casa | ✅ Riparazioni per stanza, con cose da fare e cose da comprare (che vanno nella spesa in un tocco); stanze modificabili |
 | 💶 Soldi | ✅ Movimenti (chi ha pagato cosa), rate in corso (PayPal, Shein, Klarna…), scadenze con rate pagate/rimanenti, riepilogo per categoria e per anno, budget con avvisi, esportazione Excel, copia di sicurezza e ripristino |
 
@@ -50,7 +51,8 @@ Su iPhone (iOS 16.4 o successivo, app aperta dall'icona sulla schermata Home) l'
 
 - 💬 messaggio nuovo in bacheca e 🛒 cose nuove nella spesa: arrivano all'altra persona (più prodotti aggiunti di seguito arrivano in un solo avviso);
 - 💶 pagamenti che scadono oggi o domani, o già scaduti: al mattino;
-- 🍽️ cena di stasera: nel pomeriggio.
+- 🍽️ cena di stasera: nel pomeriggio;
+- 🧴 scorte: al mattino, 30 e 7 giorni prima della scadenza e quando è scaduta, più una volta a settimana l'elenco delle cose da controllare.
 
 Si attivano da 👤 → "Attiva gli avvisi", e ognuna sceglie quali ricevere.
 
@@ -92,6 +94,7 @@ js/backup.js          esportazione Excel e copia di sicurezza
 js/risparmio.js       salvadanai e progetti/corsi
 js/push.js            avvisi sul telefono
 js/photos.js          foto (rimpicciolite, salvate sul telefono e nel cloud privato)
+js/scorte.js          scorte di casa (medicine, igiene, creme) con scadenze
 js/dates.js           date in italiano
 js/categories.js      reparti e riconoscimento automatico ("latte" → Latticini)
 js/store.js           salvataggio sul telefono
@@ -102,5 +105,6 @@ sw.js                 funzionamento offline
 supabase/schema.sql   tabelle e regole di sicurezza del database
 supabase/push.sql     tabelle e orari degli avvisi
 supabase/photos.sql   spazio privato per le foto e sue regole
+supabase/scorte.sql   tabella delle scorte
 supabase/functions/   funzione del server che manda gli avvisi
 ```
