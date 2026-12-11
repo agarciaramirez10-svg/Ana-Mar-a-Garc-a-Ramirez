@@ -730,6 +730,9 @@ button { cursor: pointer; }
 .pill.yellow { background: color-mix(in srgb, var(--warn) 9%, transparent); color: var(--muted); }
 .pill.ok { background: var(--accent-soft); color: var(--accent); }
 .pill-line { margin: 0; }
+.stepper { display: flex; align-items: center; gap: 14px; }
+.stepper output { min-width: 2ch; text-align: center; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.supply-shop + .supply-shop { margin-left: -2px; }
 
 /* ---- barra delle schede ---- */
 

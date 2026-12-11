@@ -69,7 +69,7 @@ function history(items) {
   return [...map.values()];
 }
 
-export function mountSpesa(root, items, { setSubtitle }) {
+export function mountSpesa(root, items, { setSubtitle, onTaken }) {
   root.innerHTML = `
     <form class="addbar" id="add-form" autocomplete="off">
       <input id="add-input" type="text" inputmode="text" enterkeyhint="done" autocapitalize="sentences"
@@ -250,7 +250,10 @@ export function mountSpesa(root, items, { setSubtitle }) {
     const action = btn.dataset.action;
     if (action === 'toggle') {
       const it = items.get(id);
-      if (it) items.upsert({ id, done: !it.done });
+      if (it) {
+        items.upsert({ id, done: !it.done });
+        onTaken?.(it, !it.done); // es. aggiorna le scorte di casa
+      }
     } else if (action === 'edit') {
       editItem(id);
     } else if (action === 'photo') {

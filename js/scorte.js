@@ -77,6 +77,49 @@ function endOfMonth(ym) {
 
 const daysBetween = (a, b) => Math.round((fromISO(b) - fromISO(a)) / 864e5);
 
+// Confezioni di scorta (chiuse): null = non le contiamo.
+const tracked = (s) => s.spare !== null && s.spare !== undefined;
+const minOf = (s) => (s.min_spare === null || s.min_spare === undefined ? 1 : s.min_spare);
+const shopCategory = (s) => CAT[s.category]?.shop || 'altro';
+const shopNote = (s) => (s.for_whom && s.for_whom !== 'Casa' ? `per ${s.for_whom}` : null);
+
+/**
+ * "Ho aperto una confezione": una scorta in meno. Se si scende sotto il
+ * minimo (di solito: era l'ultima), va da sola nella lista della spesa.
+ */
+export function openOne(supplies, shopping, id) {
+  const s = supplies.get(id);
+  if (!s) return;
+  const spare = Math.max(0, (s.spare ?? 0) - 1);
+  const low = spare < minOf(s);
+  supplies.upsert({ id, spare, status: 'ok', last_checked: todayISO() });
+  if (low) {
+    addToShopping(shopping, s.name, shopCategory(s), { note: shopNote(s) });
+    toast(spare === 0 ? `Era l'ultima di scorta: ${s.name} aggiunto alla spesa 🛒` : `Ne resta solo ${spare}: ${s.name} aggiunto alla spesa 🛒`, { duration: 5000 });
+  } else {
+    toast(`${s.name}: ne ${spare === 1 ? 'resta 1' : `restano ${spare}`} di scorta`);
+  }
+}
+
+/**
+ * Dalla lista della spesa: quando un prodotto viene preso (+) o rimesso in
+ * lista (−), aggiorna le confezioni di scorta della cosa con lo stesso nome.
+ */
+export function restockFromShopping(supplies, name, delta) {
+  const key = normalize(name);
+  const s = supplies.all().find((x) => normalize(x.name) === key);
+  if (!s) return null;
+  const spare = Math.max(0, (s.spare ?? 0) + delta);
+  const patch = { id: s.id, spare };
+  if (delta > 0) {
+    patch.status = 'ok';
+    patch.last_checked = todayISO();
+    if (s.expires && s.expires < todayISO()) patch.expires = null; // la confezione nuova non è scaduta
+  }
+  supplies.upsert(patch);
+  return { s, spare };
+}
+
 /** Quanto è urgente: 0 = scaduto/finito, 1 = in scadenza/sta finendo, 2 = da controllare, 3 = tutto ok. */
 export function urgency(s, today = todayISO()) {
   if (s.expires && s.expires < today) return { level: 0, text: 'Scaduto', tone: 'red' };
@@ -85,6 +128,7 @@ export function urgency(s, today = todayISO()) {
     const d = daysBetween(today, s.expires);
     return { level: 1, text: d === 0 ? 'Scade oggi' : `Scade tra ${d} ${d === 1 ? 'giorno' : 'giorni'}`, tone: 'orange' };
   }
+  if (tracked(s) && s.spare < minOf(s)) return { level: 1, text: s.spare === 0 ? 'Nessuna di scorta' : `Solo ${s.spare} di scorta`, tone: 'orange' };
   if (s.status === 'low') return { level: 1, text: 'Sta finendo', tone: 'orange' };
   if (!s.last_checked || addDays(s.last_checked, s.check_days || 30) <= today) return { level: 2, text: 'Da controllare', tone: 'yellow' };
   return { level: 3, text: s.expires ? `Scade ${monthYear(s.expires)}` : 'Ok', tone: 'ok' };
@@ -112,7 +156,7 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
   if (filter !== 'all' && !FOR_WHOM.includes(filter)) filter = 'all';
 
   function shop(s) {
-    const r = addToShopping(shopping, s.name, CAT[s.category]?.shop || 'altro', { note: s.for_whom && s.for_whom !== 'Casa' ? `per ${s.for_whom}` : null });
+    const r = addToShopping(shopping, s.name, shopCategory(s), { note: shopNote(s) });
     if (s.status === 'ok') supplies.upsert({ id: s.id, status: 'low' });
     toast(r?.status === 'exists' ? `${s.name} è già nella spesa` : `${s.name} aggiunto alla spesa 🛒`);
   }
@@ -120,7 +164,11 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
   function rowHTML(s) {
     const u = urgency(s);
     const c = CAT[s.category] || CAT.altro;
-    const meta = [s.for_whom, s.expires && u.text !== `Scade ${monthYear(s.expires)}` ? `scad. ${monthYear(s.expires)}` : ''].filter(Boolean).join(' · ');
+    const meta = [
+      s.for_whom,
+      tracked(s) ? `${s.spare} di scorta` : '',
+      s.expires && u.text !== `Scade ${monthYear(s.expires)}` ? `scad. ${monthYear(s.expires)}` : '',
+    ].filter(Boolean).join(' · ');
     return `
       <li class="supply" data-id="${esc(s.id)}">
         <button type="button" class="supply-body" data-act="edit">
@@ -131,6 +179,7 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
           </span>
           <span class="pill ${u.tone}">${esc(u.text)}</span>
         </button>
+        ${tracked(s) && s.spare > 0 ? `<button type="button" class="supply-shop" data-act="open" aria-label="Ho aperto una confezione di ${esc(s.name)}" title="Ho aperto una confezione">📦</button>` : ''}
         ${u.level <= 1 ? `<button type="button" class="supply-shop" data-act="shop" aria-label="Metti ${esc(s.name)} nella spesa">🛒</button>` : ''}
       </li>`;
   }
@@ -204,6 +253,8 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
         check_days: Number(s.check_days) || 30,
         note: (s.note || '').trim() || null,
         photos: s.photos,
+        spare: tracked(s) ? Number(s.spare) : null,
+        min_spare: minOf(s),
       });
     };
 
@@ -223,7 +274,15 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
               <label class="field"><span>Scadenza (mese e anno scritti sulla scatola)</span>
                 <input type="month" name="expires" value="${esc(s.expires ? s.expires.slice(0, 7) : '')}" />
                 <small>Vuoto se non scade. Ti avviso 30 giorni prima, 7 giorni prima e quando è scaduta.</small></label>
-              <div class="field"><span>Quanto ne resta</span>${seg('status', [['ok', '✅ C’è'], ['low', '🟠 Sta finendo'], ['out', '🔴 Finito']], s.status)}</div>
+              <div class="field"><span>Quella in uso</span>${seg('status', [['ok', '✅ C’è'], ['low', '🟠 Sta finendo'], ['out', '🔴 Finita']], s.status)}</div>
+              <div class="field"><span>Confezioni di scorta (ancora chiuse)</span>
+                <div class="stepper">
+                  <button type="button" class="icon-btn" data-do="spare-" aria-label="Una in meno">−</button>
+                  <output id="spare-out">${tracked(s) ? s.spare : '—'}</output>
+                  <button type="button" class="icon-btn" data-do="spare+" aria-label="Una in più">+</button>
+                </div>
+                <small>${tracked(s) ? `Quando aprite l'ultima, va da sola nella spesa.` : 'Tocca + per contarle: quando aprite l’ultima, va da sola nella spesa.'}</small></div>
+              <div class="field"><span>Tenerne sempre di scorta almeno</span>${seg('min_spare', [['1', '1'], ['2', '2'], ['3', '3']], String(minOf(s)))}</div>
               <label class="field"><span>Controllare</span>
                 <select name="check_days" class="select">${CHECK_OPTIONS.map(([d, l]) => `<option value="${d}" ${Number(s.check_days) === d ? 'selected' : ''}>${l}</option>`).join('')}</select>
                 <small>${s.last_checked ? `Ultimo controllo: ${esc(DAY_MONTH.format(fromISO(s.last_checked)))}` : 'Mai controllato'}</small></label>
@@ -231,8 +290,9 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
               <label class="field"><span>Nota</span><input name="note" value="${esc(s.note || '')}" placeholder="es. dosaggio per 15 kg, sta nell'armadietto del bagno" /></label>
               <p class="form-error" id="supply-error" hidden></p>
               <div class="stack">
+                ${tracked(s) && s.spare > 0 ? '<button type="button" class="btn" data-do="open">📦 Ho aperto una confezione nuova</button>' : ''}
                 <button type="button" class="btn" data-do="checked">✓ Controllato oggi: è tutto a posto</button>
-                <button type="button" class="btn" data-do="rebought">🔄 Ricomprato: nuova confezione</button>
+                <button type="button" class="btn" data-do="rebought">🔄 Ricomprato: una confezione in più</button>
                 <button type="button" class="btn" data-do="shop">🛒 Metti nella spesa</button>
               </div>
               <div class="form-actions">
@@ -265,7 +325,7 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
             f.elements.check_days.value = String(s.check_days);
           };
           f.addEventListener('change', (e) => {
-            if (e.target.type === 'radio') s[e.target.name] = e.target.value;
+            if (e.target.type === 'radio') s[e.target.name] = e.target.name === 'min_spare' ? Number(e.target.value) : e.target.value;
             if (e.target.name === 'check_days') daysTouched = true;
             if (e.target.name === 'category') suggest();
           });
@@ -288,6 +348,11 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
           f.addEventListener('click', (e) => {
             const act = e.target.closest('[data-do]')?.dataset.do;
             if (!act) return;
+            if (act === 'spare+' || act === 'spare-') {
+              s.spare = Math.max(0, (tracked(s) ? s.spare : 0) + (act === 'spare+' ? 1 : -1));
+              body.querySelector('#spare-out').textContent = String(s.spare);
+              return;
+            }
             if (act === 'delete') {
               supplies.remove(existing.id);
               close();
@@ -299,11 +364,15 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
               persist({ last_checked: todayISO(), status: s.status === 'out' ? 'out' : s.status });
               toast('Segnato come controllato ✓');
               close();
+            } else if (act === 'open') {
+              persist();
+              openOne(supplies, shopping, current.id);
+              close();
             } else if (act === 'rebought') {
-              persist({ status: 'ok', last_checked: todayISO(), expires: null });
-              toast('Ora scrivi la scadenza della nuova confezione');
+              const spare = (tracked(s) ? s.spare : 0) + 1;
+              persist({ status: 'ok', last_checked: todayISO(), spare, expires: s.expires && s.expires < todayISO() ? null : s.expires });
+              toast(`Ora ${spare} di scorta. Se è cambiata, scrivi la scadenza`);
               draw();
-              body.querySelector('[name=expires]')?.focus();
             } else if (act === 'shop') {
               persist();
               shop(current);
@@ -335,6 +404,7 @@ export function mountScorte(root, { supplies, shopping }, { setSubtitle }) {
     if (act === 'edit') edit(id);
     else if (act === 'add') edit(null);
     else if (act === 'starter') addStarter();
+    else if (act === 'open') openOne(supplies, shopping, id);
     else if (act === 'shop') {
       const s = supplies.get(id);
       if (s) shop(s);

@@ -4,7 +4,8 @@ import { mountSpesa } from './spesa.js';
 import { mountMenu } from './menu.js';
 import { mountOggi } from './oggi.js';
 import { mountCasa } from './casa.js';
-import { mountScorte } from './scorte.js';
+import { mountScorte, restockFromShopping } from './scorte.js';
+import { toast } from './ui.js';
 import { mountSoldi } from './soldi.js';
 import { refreshPush } from './push.js';
 import { uploadPending } from './photos.js';
@@ -42,7 +43,7 @@ const collections = {
     'id', 'household_id', 'goal_id', 'amount_cents', 'person', 'date', 'note', 'deleted', 'created_at', 'updated_at',
   ]),
   supplies: new Collection('supplies', 'supplies', [
-    'id', 'household_id', 'name', 'category', 'for_whom', 'status', 'expires', 'last_checked', 'check_days', 'note', 'photos', 'deleted', 'created_at', 'updated_at',
+    'id', 'household_id', 'name', 'category', 'for_whom', 'status', 'expires', 'last_checked', 'check_days', 'spare', 'min_spare', 'note', 'photos', 'deleted', 'created_at', 'updated_at',
   ]),
   projects: new Collection('projects', 'projects', [
     'id', 'household_id', 'name', 'emoji', 'for_whom', 'paid_by', 'costs', 'done', 'deleted', 'created_at', 'updated_at',
@@ -68,6 +69,14 @@ const view = document.getElementById('view');
 const title = document.getElementById('page-title');
 const subtitle = document.getElementById('page-subtitle');
 let unmount = null;
+
+/** Prodotto preso al supermercato (o rimesso in lista): aggiorna le scorte di casa con lo stesso nome. */
+function onTaken(item, taken) {
+  const n = parseInt(item.quantity, 10);
+  const packs = Number.isFinite(n) && n > 0 && n < 20 ? n : 1;
+  const r = restockFromShopping(collections.supplies, item.name, taken ? packs : -packs);
+  if (r && taken) setTimeout(() => toast(`🧴 Scorte: ${r.s.name}, ora ${r.spare} di scorta`), 300);
+}
 
 function mountCasaTab(el, sub) {
   const casa = () => mountCasa(el, { rooms: collections.rooms, repairs: collections.repairs, shopping: collections.shopping }, { setSubtitle, setTitle }, sub);
@@ -96,7 +105,7 @@ function mountSpesaTab(el, sub) {
   const box = el.querySelector('#sub');
   return cene
     ? mountMenu(box, { meals: collections.meals, items: collections.shopping }, { setSubtitle })
-    : mountSpesa(box, collections.shopping, { setSubtitle });
+    : mountSpesa(box, collections.shopping, { setSubtitle, onTaken });
 }
 
 function setTitle(text) {

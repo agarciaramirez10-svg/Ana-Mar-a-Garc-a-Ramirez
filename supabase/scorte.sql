@@ -39,3 +39,8 @@ begin
 end $$;
 
 notify pgrst, 'reload schema';
+
+-- Confezioni di scorta (chiuse) e quante tenerne sempre.
+alter table public.supplies add column if not exists spare integer check (spare is null or spare >= 0);
+alter table public.supplies add column if not exists min_spare integer not null default 1 check (min_spare >= 0);
+notify pgrst, 'reload schema';

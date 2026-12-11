@@ -11,7 +11,7 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 | ☀️ Oggi | ✅ Bacheca di casa: messaggi per oggi, per un altro giorno o fissati, con "visto"; cena di stasera; scorciatoia per Google Calendar |
 | 🛒 Spesa | ✅ Lista per reparto, quantità ("2 latte"), note, prodotti abituali, suggerimenti, "nel carrello", invio della lista |
 | 🍽️ Cene | ✅ Menu della settimana (nella scheda Spesa), con ingredienti che vanno nella lista in un tocco |
-| 🧴 Scorte | ✅ (in Casa) Medicine, igiene e creme con scadenza, stato (c'è / sta finendo / finito), controlli periodici, elenco base per Alis, foto; avvisi al mattino per scadenze e controlli |
+| 🧴 Scorte | ✅ (in Casa) Medicine, igiene e creme con scadenza, stato (c'è / sta finendo / finito), confezioni di scorta (quando si apre l'ultima va da sola nella spesa; quando si compra torna tra le scorte), controlli periodici, elenco base per Alis, foto; avvisi al mattino per scadenze e controlli |
 | 🏠 Casa | ✅ Riparazioni per stanza, con cose da fare e cose da comprare (che vanno nella spesa in un tocco); stanze modificabili |
 | 💶 Soldi | ✅ Movimenti (chi ha pagato cosa), rate in corso (PayPal, Shein, Klarna…), scadenze con rate pagate/rimanenti, riepilogo per categoria e per anno, budget con avvisi, esportazione Excel, copia di sicurezza e ripristino |
 
