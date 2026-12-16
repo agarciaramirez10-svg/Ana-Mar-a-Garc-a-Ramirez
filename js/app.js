@@ -59,7 +59,7 @@ const ICONS = {
 };
 
 const TABS = [
-  { id: 'oggi', label: 'Oggi', mount: (el) => mountOggi(el, collections, { setSubtitle }) },
+  { id: 'oggi', label: 'Oggi', mount: (el) => mountOggi(el, collections, { setSubtitle, setTitle }) },
   { id: 'spesa', label: 'Spesa', mount: mountSpesaTab },
   { id: 'casa', label: 'Casa', mount: mountCasaTab },
   { id: 'soldi', label: 'Soldi', mount: (el, sub) => mountSoldi(el, { movements: collections.movements, bills: collections.bills, budgets: collections.budgets, goals: collections.goals, savings: collections.savings, projects: collections.projects, everything: collections }, { setSubtitle }, sub) },
@@ -133,6 +133,7 @@ function route() {
   setSubtitle('');
   renderTabbar(tab.id);
   view.dataset.tab = tab.id;
+  document.body.dataset.tab = tab.id; // colore della sezione
   if (tab.mount) {
     unmount = tab.mount(view, sub);
   } else {
@@ -166,6 +167,7 @@ function setupInstallHint() {
 }
 
 document.getElementById('sync-btn').addEventListener('click', openSettings);
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 140), { passive: true });
 window.addEventListener('hashchange', route);
 sync.addEventListener('status', renderSyncStatus);
 

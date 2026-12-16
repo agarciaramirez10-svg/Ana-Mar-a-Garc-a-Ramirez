@@ -634,6 +634,15 @@ export function mountSoldi(root, all, { setSubtitle }, sub) {
   root.addEventListener('change', onChange);
   for (const c of [movements, bills, budgets]) c.addEventListener('change', render);
   render();
+  // "+ €" da Oggi: apre subito il modulo per una nuova spesa
+  try {
+    if (view === 'movements' && sessionStorage.getItem('insieme:quick') === 'add-mov') {
+      sessionStorage.removeItem('insieme:quick');
+      setTimeout(() => editMovement(null), 150);
+    }
+  } catch {
+    /* niente scorciatoia */
+  }
   return () => {
     savingsUnmount?.();
     root.removeEventListener('click', onClick);

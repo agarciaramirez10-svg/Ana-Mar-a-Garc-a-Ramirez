@@ -10,6 +10,7 @@ import { projectCostsDue } from './risparmio.js';
 import { catOf, money } from './money.js';
 import { hydrate, openViewer, stripHTML, wireStrip } from './photos.js';
 import { suppliesAlert, urgency } from './scorte.js';
+import { addToShopping } from './spesa.js';
 
 const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/r/day';
 
@@ -45,8 +46,20 @@ function wireWhen(form) {
   });
 }
 
-export function mountOggi(root, { notes, meals, bills, projects, supplies }, { setSubtitle }) {
+function greeting() {
+  const h = new Date().getHours();
+  const [hello, icon] = h < 5 ? ['Buonanotte', '🌙'] : h < 13 ? ['Buongiorno', '☀️'] : h < 18 ? ['Buon pomeriggio', '🌤️'] : h < 23 ? ['Buonasera', '🌙'] : ['Buonanotte', '🌙'];
+  return `${prefs.displayName ? `${hello}, ${prefs.displayName}` : hello} ${icon}`;
+}
+
+export function mountOggi(root, { notes, meals, bills, projects, supplies, shopping, repairs }, { setSubtitle, setTitle }) {
   root.innerHTML = `
+    <section class="tiles" id="tiles" aria-label="Riepilogo"></section>
+    <div class="quick">
+      <button type="button" class="q-spesa" data-quick="spesa">＋ Spesa</button>
+      <button type="button" class="q-euro" data-quick="euro">＋ €</button>
+      <button type="button" class="q-nota" data-quick="nota">＋ Messaggio</button>
+    </div>
     <section id="dinner"></section>
     <section id="due"></section>
     <section id="supplies-alert"></section>
@@ -68,6 +81,72 @@ export function mountOggi(root, { notes, meals, bills, projects, supplies }, { s
   const dinner = root.querySelector('#dinner');
   const due = root.querySelector('#due');
   const suppliesBox = root.querySelector('#supplies-alert');
+  const tiles = root.querySelector('#tiles');
+
+  function renderTiles() {
+    const t = todayISO();
+    const toBuy = shopping.all().filter((i) => !i.done).length;
+    const week = bills.all().filter((b) => b.active && b.next_due <= addDays(t, 7));
+    const late = week.some((b) => b.next_due < t);
+    const weekSum = week.reduce((n, b) => n + (b.amount_cents || 0), 0);
+    const sup = supplies.all().filter((x) => urgency(x).level <= 1);
+    const supRed = sup.some((x) => urgency(x).level === 0);
+    const fix = repairs.all().filter((r) => !r.done).length;
+    const tile = (cls, href, ico, value, label, { zero = false, alert = false } = {}) =>
+      `<a class="tile ${cls}${zero ? ' zero' : ''}${alert ? ' alert' : ''}" href="${href}"><span class="tile-ico" aria-hidden="true">${ico}</span><b>${value}</b><span>${label}</span></a>`;
+    tiles.innerHTML = [
+      tile('t-spesa', '#spesa', '🛒', toBuy || 'Niente', toBuy === 1 ? 'cosa da comprare' : toBuy ? 'cose da comprare' : 'da comprare', { zero: !toBuy }),
+      tile('t-soldi', '#soldi/scadenze', '💶', week.length ? money(weekSum) : 'Niente', week.length ? `da pagare in 7 giorni (${week.length})` : 'da pagare questa settimana', { zero: !week.length, alert: late }),
+      tile('t-scorte', '#casa/scorte', '🧴', sup.length || 'Tutto ok', sup.length === 1 ? 'scorta da sistemare' : sup.length ? 'scorte da sistemare' : 'nelle scorte', { zero: !sup.length, alert: supRed }),
+      tile('t-casa', '#casa', '🔧', fix || 'Nessuna', fix === 1 ? 'riparazione aperta' : fix ? 'riparazioni aperte' : 'riparazione aperta', { zero: !fix }),
+    ].join('');
+  }
+
+  root.querySelector('.quick').addEventListener('click', (e) => {
+    const q = e.target.closest('[data-quick]')?.dataset.quick;
+    if (q === 'spesa') quickShopping();
+    else if (q === 'euro') {
+      try {
+        sessionStorage.setItem('insieme:quick', 'add-mov');
+      } catch {
+        /* si apre solo la pagina */
+      }
+      location.hash = '#soldi';
+    } else if (q === 'nota') {
+      textarea.focus();
+      textarea.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  });
+
+  function quickShopping() {
+    openSheet({
+      title: '🛒 Aggiungi alla spesa',
+      render(body) {
+        body.innerHTML = `
+          <form class="form" id="quick-shop">
+            <div class="inline-add">
+              <input name="what" placeholder="es. 2 latte, pane" enterkeyhint="done" autocapitalize="sentences" aria-label="Cosa comprare" />
+              <button type="submit" class="btn primary">Aggiungi</button>
+            </div>
+            <p class="hint" id="quick-added">Puoi scriverne più di una separandole con la virgola.</p>
+          </form>`;
+        const f = body.querySelector('#quick-shop');
+        const added = [];
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = f.elements.what;
+          for (const part of input.value.split(',').map((x) => x.trim()).filter(Boolean)) {
+            const r = addToShopping(shopping, part);
+            if (r) added.push(r.row.name);
+          }
+          input.value = '';
+          input.focus();
+          if (added.length) body.querySelector('#quick-added').textContent = `Aggiunti: ${added.join(', ')}`;
+        });
+        setTimeout(() => f.elements.what.focus(), 300);
+      },
+    });
+  }
 
   function renderSupplies() {
     const list = suppliesAlert(supplies);
@@ -188,6 +267,7 @@ export function mountOggi(root, { notes, meals, bills, projects, supplies }, { s
 
   function render() {
     const t = todayISO();
+    setTitle(greeting());
     setSubtitle(longDate(t));
     const all = notes.all();
     const byNewest = (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at);
@@ -284,17 +364,19 @@ export function mountOggi(root, { notes, meals, bills, projects, supplies }, { s
   }
 
   // a mezzanotte "oggi" cambia: aggiorniamo quando l'app torna in primo piano
-  const onVisible = () => document.visibilityState === 'visible' && (render(), renderDinner(), renderDue(), renderSupplies());
+  const onVisible = () => document.visibilityState === 'visible' && (render(), renderDinner(), renderDue(), renderSupplies(), renderTiles());
   document.addEventListener('visibilitychange', onVisible);
   notes.addEventListener('change', render);
   meals.addEventListener('change', renderDinner);
   bills.addEventListener('change', renderDue);
   projects.addEventListener('change', renderDue);
   supplies.addEventListener('change', renderSupplies);
+  for (const c of [shopping, bills, supplies, repairs]) c.addEventListener('change', renderTiles);
   render();
   renderDinner();
   renderDue();
   renderSupplies();
+  renderTiles();
   return () => {
     document.removeEventListener('visibilitychange', onVisible);
     notes.removeEventListener('change', render);
@@ -302,5 +384,6 @@ export function mountOggi(root, { notes, meals, bills, projects, supplies }, { s
     bills.removeEventListener('change', renderDue);
     projects.removeEventListener('change', renderDue);
     supplies.removeEventListener('change', renderSupplies);
+    for (const c of [shopping, bills, supplies, repairs]) c.removeEventListener('change', renderTiles);
   };
 }
