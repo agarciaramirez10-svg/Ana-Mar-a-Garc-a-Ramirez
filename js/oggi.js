@@ -68,15 +68,15 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
       <button type="button" class="q-euro" data-quick="routine">＋ Promemoria</button>
       <button type="button" class="q-nota" data-quick="nota">＋ Messaggio</button>
     </div>
-    <section id="routines"></section>
-    <section id="dinner"></section>
+    <section id="board"></section>
     <form class="composer card" id="composer">
       <textarea name="text" rows="2" placeholder="Lascia un messaggio… (es. ti ho lasciato il pranzo in frigo)" aria-label="Messaggio"></textarea>
       <div id="composer-photos"></div>
       <div class="composer-row">${whenFields('today')}</div>
       <button type="submit" class="btn primary composer-send">Lascia il messaggio</button>
     </form>
-    <section id="board"></section>
+    <section id="routines"></section>
+    <section id="dinner"></section>
     <a class="gcal" href="${GOOGLE_CALENDAR}" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
       Apri Google Calendar
@@ -372,10 +372,10 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
     const upcoming = all.filter((n) => !n.pinned && n.for_date > t).sort((a, b) => a.for_date.localeCompare(b.for_date) || byNewest(a, b));
     const past = all.filter((n) => !n.pinned && n.for_date < t && n.for_date >= addDays(t, -14)).sort((a, b) => b.for_date.localeCompare(a.for_date) || byNewest(a, b));
 
-    let html = section('Fissati', pinned);
+    let html = section('📌 Messaggi fissati', pinned);
     html += today.length
-      ? section('Per oggi', today)
-      : `<div class="empty small"><p><b>Nessun messaggio per oggi.</b></p><p>Scrivi qui sopra quello che l'altra persona deve sapere oggi.</p></div>`;
+      ? section('💬 Messaggi per oggi', today)
+      : `<div class="empty small"><p><b>💬 Nessun messaggio per oggi.</b></p><p>Scrivi qui sotto quello che l'altra persona deve sapere oggi.</p></div>`;
 
     const days = [...new Set(upcoming.map((n) => n.for_date))];
     for (const d of days) html += section(relDay(d), upcoming.filter((n) => n.for_date === d));
