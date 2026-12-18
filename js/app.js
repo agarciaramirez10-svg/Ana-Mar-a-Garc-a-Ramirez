@@ -4,9 +4,6 @@ import { mountSpesa } from './spesa.js';
 import { mountMenu } from './menu.js';
 import { mountOggi } from './oggi.js';
 import { mountCasa } from './casa.js';
-import { mountScorte, restockFromShopping } from './scorte.js';
-import { toast } from './ui.js';
-import { mountSoldi } from './soldi.js';
 import { refreshPush } from './push.js';
 import { uploadPending } from './photos.js';
 import { openSettings, STATUS_LABEL } from './settings.js';
@@ -27,26 +24,8 @@ const collections = {
   repairs: new Collection('repairs', 'repairs', [
     'id', 'household_id', 'room_id', 'title', 'note', 'todos', 'to_buy', 'photos', 'done', 'created_by', 'deleted', 'created_at', 'updated_at',
   ]),
-  movements: new Collection('movements', 'money_movements', [
-    'id', 'household_id', 'kind', 'amount_cents', 'category', 'description', 'date', 'paid_by', 'split', 'to_person', 'bill_id', 'created_by', 'deleted', 'created_at', 'updated_at',
-  ]),
-  bills: new Collection('bills', 'bills', [
-    'id', 'household_id', 'title', 'category', 'amount_cents', 'paid_by', 'split', 'frequency', 'next_due', 'installments_total', 'installments_paid', 'active', 'note', 'deleted', 'created_at', 'updated_at',
-  ]),
-  budgets: new Collection('budgets', 'budgets', [
-    'id', 'household_id', 'category', 'amount_cents', 'deleted', 'created_at', 'updated_at',
-  ]),
-  goals: new Collection('goals', 'savings_goals', [
-    'id', 'household_id', 'name', 'emoji', 'target_cents', 'deadline', 'sort', 'deleted', 'created_at', 'updated_at',
-  ]),
-  savings: new Collection('savings', 'savings_entries', [
-    'id', 'household_id', 'goal_id', 'amount_cents', 'person', 'date', 'note', 'deleted', 'created_at', 'updated_at',
-  ]),
-  supplies: new Collection('supplies', 'supplies', [
-    'id', 'household_id', 'name', 'category', 'for_whom', 'status', 'expires', 'last_checked', 'check_days', 'spare', 'min_spare', 'note', 'photos', 'deleted', 'created_at', 'updated_at',
-  ]),
-  projects: new Collection('projects', 'projects', [
-    'id', 'household_id', 'name', 'emoji', 'for_whom', 'paid_by', 'costs', 'done', 'deleted', 'created_at', 'updated_at',
+  routines: new Collection('routines', 'routines', [
+    'id', 'household_id', 'text', 'emoji', 'freq', 'days', 'monthday', 'yearday', 'who', 'done_on', 'done_by', 'deleted', 'created_at', 'updated_at',
   ]),
 };
 
@@ -55,44 +34,18 @@ const ICONS = {
   spesa: '<path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6.2"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
   promemoria: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
   casa: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
-  soldi: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 15h2"/>',
 };
 
 const TABS = [
   { id: 'oggi', label: 'Oggi', mount: (el) => mountOggi(el, collections, { setSubtitle, setTitle }) },
   { id: 'spesa', label: 'Spesa', mount: mountSpesaTab },
-  { id: 'casa', label: 'Casa', mount: mountCasaTab },
-  { id: 'soldi', label: 'Soldi', mount: (el, sub) => mountSoldi(el, { movements: collections.movements, bills: collections.bills, budgets: collections.budgets, goals: collections.goals, savings: collections.savings, projects: collections.projects, everything: collections }, { setSubtitle }, sub) },
+  { id: 'casa', label: 'Casa', mount: (el, sub) => mountCasa(el, { rooms: collections.rooms, repairs: collections.repairs, shopping: collections.shopping }, { setSubtitle, setTitle }, sub) },
 ];
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
 const subtitle = document.getElementById('page-subtitle');
 let unmount = null;
-
-/** Prodotto preso al supermercato (o rimesso in lista): aggiorna le scorte di casa con lo stesso nome. */
-function onTaken(item, taken) {
-  const n = parseInt(item.quantity, 10);
-  const packs = Number.isFinite(n) && n > 0 && n < 20 ? n : 1;
-  const r = restockFromShopping(collections.supplies, item.name, taken ? packs : -packs);
-  if (r && taken) setTimeout(() => toast(`🧴 Scorte: ${r.s.name}, ora ${r.spare} di scorta`), 300);
-}
-
-function mountCasaTab(el, sub) {
-  const casa = () => mountCasa(el, { rooms: collections.rooms, repairs: collections.repairs, shopping: collections.shopping }, { setSubtitle, setTitle }, sub);
-  if (sub && sub !== 'scorte') return casa(); // dentro una stanza
-  const scorte = sub === 'scorte';
-  el.innerHTML = `
-    <nav class="seg tabs-seg" aria-label="Casa">
-      <a href="#casa" class="${scorte ? '' : 'on'}" ${scorte ? '' : 'aria-current="page"'}>🔧 Riparazioni</a>
-      <a href="#casa/scorte" class="${scorte ? 'on' : ''}" ${scorte ? 'aria-current="page"' : ''}>🧴 Scorte</a>
-    </nav>
-    <div id="sub"></div>`;
-  const box = el.querySelector('#sub');
-  return scorte
-    ? mountScorte(box, { supplies: collections.supplies, shopping: collections.shopping }, { setSubtitle })
-    : mountCasa(box, { rooms: collections.rooms, repairs: collections.repairs, shopping: collections.shopping }, { setSubtitle, setTitle }, null);
-}
 
 function mountSpesaTab(el, sub) {
   const cene = sub === 'cene';
@@ -105,7 +58,7 @@ function mountSpesaTab(el, sub) {
   const box = el.querySelector('#sub');
   return cene
     ? mountMenu(box, { meals: collections.meals, items: collections.shopping }, { setSubtitle })
-    : mountSpesa(box, collections.shopping, { setSubtitle, onTaken });
+    : mountSpesa(box, collections.shopping, { setSubtitle });
 }
 
 function setTitle(text) {
@@ -166,7 +119,7 @@ function setupInstallHint() {
   });
 }
 
-document.getElementById('sync-btn').addEventListener('click', openSettings);
+document.getElementById('sync-btn').addEventListener('click', () => openSettings(collections));
 addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 140), { passive: true });
 window.addEventListener('hashchange', route);
 sync.addEventListener('status', renderSyncStatus);
@@ -202,5 +155,5 @@ sync.addEventListener('status', function once() {
 // Primo avvio: chiediamo il nome, così si vede chi ha aggiunto cosa.
 if (!prefs.displayName && !sessionStorage.getItem('insieme:askedName')) {
   sessionStorage.setItem('insieme:askedName', '1');
-  setTimeout(openSettings, 600);
+  setTimeout(() => openSettings(collections), 600);
 }

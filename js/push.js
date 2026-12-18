@@ -6,14 +6,13 @@ import { prefs, savePrefs } from './store.js';
 import { sync } from './sync.js';
 
 export const PUSH_KINDS = [
+  ['routines', '🔁 Promemoria di oggi (al mattino)'],
   ['messages', '💬 Messaggi nuovi in bacheca'],
-  ['bills', '💶 Pagamenti in scadenza (al mattino)'],
   ['shopping', '🛒 Cose nuove nella spesa'],
   ['dinner', '🍽️ Cena di stasera (nel pomeriggio)'],
-  ['supplies', '🧴 Scorte: scadenze e controlli (al mattino)'],
 ];
 
-const DEFAULT_PREFS = { messages: true, bills: true, shopping: true, dinner: true, supplies: true };
+const DEFAULT_PREFS = { routines: true, messages: true, shopping: true, dinner: true };
 
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 export const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;

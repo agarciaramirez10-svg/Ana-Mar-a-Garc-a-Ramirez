@@ -1,16 +1,13 @@
-// Sezione Oggi: la bacheca di casa (messaggi per oggi, per i prossimi giorni
-// o fissati) e la cena di stasera.
+// Sezione Oggi: riepilogo, promemoria di oggi, cena di stasera e bacheca
+// dei messaggi (per oggi, per i prossimi giorni o fissati).
 
 import { addDays, longDate, relDay, todayISO, when } from './dates.js';
 import { prefs } from './store.js';
 import { sync } from './sync.js';
 import { esc, openSheet, toast } from './ui.js';
-import { dueSoon } from './soldi.js';
-import { projectCostsDue } from './risparmio.js';
-import { catOf, money } from './money.js';
 import { hydrate, openViewer, stripHTML, wireStrip } from './photos.js';
-import { suppliesAlert, urgency } from './scorte.js';
 import { addToShopping } from './spesa.js';
+import { dueToday, editRoutine, manageRoutines, routineRowHTML, toggleDone } from './routine.js';
 
 const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/r/day';
 
@@ -52,17 +49,16 @@ function greeting() {
   return `${prefs.displayName ? `${hello}, ${prefs.displayName}` : hello} ${icon}`;
 }
 
-export function mountOggi(root, { notes, meals, bills, projects, supplies, shopping, repairs }, { setSubtitle, setTitle }) {
+export function mountOggi(root, { notes, meals, shopping, repairs, routines }, { setSubtitle, setTitle }) {
   root.innerHTML = `
     <section class="tiles" id="tiles" aria-label="Riepilogo"></section>
     <div class="quick">
       <button type="button" class="q-spesa" data-quick="spesa">＋ Spesa</button>
-      <button type="button" class="q-euro" data-quick="euro">＋ €</button>
+      <button type="button" class="q-euro" data-quick="routine">＋ Promemoria</button>
       <button type="button" class="q-nota" data-quick="nota">＋ Messaggio</button>
     </div>
+    <section id="routines"></section>
     <section id="dinner"></section>
-    <section id="due"></section>
-    <section id="supplies-alert"></section>
     <form class="composer card" id="composer">
       <textarea name="text" rows="2" placeholder="Lascia un messaggio… (es. ti ho lasciato il pranzo in frigo)" aria-label="Messaggio"></textarea>
       <div id="composer-photos"></div>
@@ -79,40 +75,61 @@ export function mountOggi(root, { notes, meals, bills, projects, supplies, shopp
   const textarea = composer.querySelector('textarea');
   const board = root.querySelector('#board');
   const dinner = root.querySelector('#dinner');
-  const due = root.querySelector('#due');
-  const suppliesBox = root.querySelector('#supplies-alert');
+  const routinesBox = root.querySelector('#routines');
   const tiles = root.querySelector('#tiles');
+
+  function renderRoutines() {
+    const list = dueToday(routines);
+    const left = list.filter((r) => r.done_on !== todayISO()).length;
+    routinesBox.innerHTML = list.length
+      ? `<section class="group">
+          <div class="cart-head"><h3 class="section-label">🔁 Da fare oggi${left ? ` · ${left}` : ' · tutto fatto 🎉'}</h3><button type="button" class="link-btn" data-rt="manage">Tutti</button></div>
+          <ul class="items">${list.map((r) => routineRowHTML(r)).join('')}</ul>
+        </section>`
+      : `<button type="button" class="routine-empty" data-rt="manage"><span aria-hidden="true">🔁</span><span><b>Nessun promemoria per oggi</b><br />Aggiungi le cose che si ripetono: spazzatura, lenzuola, bollette, compleanni…</span></button>`;
+  }
+
+  routinesBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rt]');
+    if (!b) return;
+    const id = b.closest('[data-id]')?.dataset.id;
+    if (b.dataset.rt === 'manage') manageRoutines(routines);
+    else if (b.dataset.rt === 'toggle') toggleDone(routines, id);
+    else if (b.dataset.rt === 'edit') editRoutine(routines, id);
+  });
 
   function renderTiles() {
     const t = todayISO();
     const toBuy = shopping.all().filter((i) => !i.done).length;
-    const week = bills.all().filter((b) => b.active && b.next_due <= addDays(t, 7));
-    const late = week.some((b) => b.next_due < t);
-    const weekSum = week.reduce((n, b) => n + (b.amount_cents || 0), 0);
-    const sup = supplies.all().filter((x) => urgency(x).level <= 1);
-    const supRed = sup.some((x) => urgency(x).level === 0);
+    const todo = dueToday(routines).filter((r) => r.done_on !== t).length;
+    const unread = notes
+      .all()
+      .filter((n) => !n.done && (n.pinned || n.for_date === t) && n.author && n.author !== prefs.displayName).length;
     const fix = repairs.all().filter((r) => !r.done).length;
     const tile = (cls, href, ico, value, label, { zero = false, alert = false } = {}) =>
       `<a class="tile ${cls}${zero ? ' zero' : ''}${alert ? ' alert' : ''}" href="${href}"><span class="tile-ico" aria-hidden="true">${ico}</span><b>${value}</b><span>${label}</span></a>`;
     tiles.innerHTML = [
+      tile('t-oggi', '#oggi/promemoria', '🔁', todo || 'Fatto', todo === 1 ? 'cosa da fare oggi' : todo ? 'cose da fare oggi' : 'per oggi', { zero: !todo }),
+      tile('t-soldi', '#oggi/messaggi', '💬', unread || 'Tutto letto', unread === 1 ? 'messaggio da leggere' : unread ? 'messaggi da leggere' : 'nella bacheca', { zero: !unread, alert: unread > 0 }),
       tile('t-spesa', '#spesa', '🛒', toBuy || 'Niente', toBuy === 1 ? 'cosa da comprare' : toBuy ? 'cose da comprare' : 'da comprare', { zero: !toBuy }),
-      tile('t-soldi', '#soldi/scadenze', '💶', week.length ? money(weekSum) : 'Niente', week.length ? `da pagare in 7 giorni (${week.length})` : 'da pagare questa settimana', { zero: !week.length, alert: late }),
-      tile('t-scorte', '#casa/scorte', '🧴', sup.length || 'Tutto ok', sup.length === 1 ? 'scorta da sistemare' : sup.length ? 'scorte da sistemare' : 'nelle scorte', { zero: !sup.length, alert: supRed }),
       tile('t-casa', '#casa', '🔧', fix || 'Nessuna', fix === 1 ? 'riparazione aperta' : fix ? 'riparazioni aperte' : 'riparazione aperta', { zero: !fix }),
     ].join('');
   }
 
+  // i riquadri "da fare" e "messaggi" scorrono alla parte giusta della pagina
+  tiles.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#oggi/"]');
+    if (!a) return;
+    e.preventDefault();
+    const target = a.getAttribute('href') === '#oggi/promemoria' ? routinesBox : board;
+    target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+
   root.querySelector('.quick').addEventListener('click', (e) => {
     const q = e.target.closest('[data-quick]')?.dataset.quick;
     if (q === 'spesa') quickShopping();
-    else if (q === 'euro') {
-      try {
-        sessionStorage.setItem('insieme:quick', 'add-mov');
-      } catch {
-        /* si apre solo la pagina */
-      }
-      location.hash = '#soldi';
-    } else if (q === 'nota') {
+    else if (q === 'routine') editRoutine(routines, null);
+    else if (q === 'nota') {
       textarea.focus();
       textarea.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
@@ -148,38 +165,6 @@ export function mountOggi(root, { notes, meals, bills, projects, supplies, shopp
     });
   }
 
-  function renderSupplies() {
-    const list = suppliesAlert(supplies);
-    suppliesBox.innerHTML = list.length
-      ? `<a class="card due-card" href="#casa/scorte">
-          <span class="dinner-label">🧴 Scorte da sistemare</span>
-          ${list
-            .slice(0, 6)
-            .map((s) => {
-              const u = urgency(s);
-              return `<span class="due-line${u.level === 0 ? ' late' : ''}"><span>${esc(s.name)}${s.for_whom && s.for_whom !== 'Casa' ? ` · ${esc(s.for_whom)}` : ''}</span><span>${esc(u.text.toLowerCase())}</span></span>`;
-            })
-            .join('')}
-        </a>`
-      : '';
-  }
-
-  function renderDue() {
-    const list = dueSoon(bills);
-    const extra = projectCostsDue(projects);
-    const t = todayISO();
-    due.innerHTML = list.length || extra.length
-      ? `<a class="card due-card" href="#soldi/scadenze">
-          <span class="dinner-label">💶 Da pagare</span>
-          ${list
-            .map((b) => `<span class="due-line${b.next_due < t ? ' late' : ''}"><span>${catOf(b.category).emoji} ${esc(b.title)} · ${esc(b.paid_by)}</span><span>${money(b.amount_cents)} · ${b.next_due < t ? 'scaduta' : esc(relDay(b.next_due).toLowerCase())}</span></span>`)
-            .join('')}
-          ${extra
-            .map(({ project: p, cost: c }) => `<span class="due-line${c.due < t ? ' late' : ''}"><span>${esc(p.emoji || '🎓')} ${esc(p.name)}: ${esc(c.text)}</span><span>${c.amount_cents ? `${money(c.amount_cents)} · ` : ''}${c.due < t ? 'scaduto' : esc(relDay(c.due).toLowerCase())}</span></span>`)
-            .join('')}
-        </a>`
-      : '';
-  }
   wireWhen(composer);
 
   // foto da allegare al prossimo messaggio
@@ -364,26 +349,21 @@ export function mountOggi(root, { notes, meals, bills, projects, supplies, shopp
   }
 
   // a mezzanotte "oggi" cambia: aggiorniamo quando l'app torna in primo piano
-  const onVisible = () => document.visibilityState === 'visible' && (render(), renderDinner(), renderDue(), renderSupplies(), renderTiles());
+  const onVisible = () => document.visibilityState === 'visible' && (render(), renderDinner(), renderRoutines(), renderTiles());
   document.addEventListener('visibilitychange', onVisible);
   notes.addEventListener('change', render);
   meals.addEventListener('change', renderDinner);
-  bills.addEventListener('change', renderDue);
-  projects.addEventListener('change', renderDue);
-  supplies.addEventListener('change', renderSupplies);
-  for (const c of [shopping, bills, supplies, repairs]) c.addEventListener('change', renderTiles);
+  routines.addEventListener('change', renderRoutines);
+  for (const c of [shopping, notes, routines, repairs]) c.addEventListener('change', renderTiles);
   render();
   renderDinner();
-  renderDue();
-  renderSupplies();
+  renderRoutines();
   renderTiles();
   return () => {
     document.removeEventListener('visibilitychange', onVisible);
     notes.removeEventListener('change', render);
     meals.removeEventListener('change', renderDinner);
-    bills.removeEventListener('change', renderDue);
-    projects.removeEventListener('change', renderDue);
-    supplies.removeEventListener('change', renderSupplies);
-    for (const c of [shopping, bills, supplies, repairs]) c.removeEventListener('change', renderTiles);
+    routines.removeEventListener('change', renderRoutines);
+    for (const c of [shopping, notes, routines, repairs]) c.removeEventListener('change', renderTiles);
   };
 }

@@ -2,7 +2,8 @@
 // modifica, "nel carrello" e invio della lista.
 
 import { CATEGORIES, CATEGORY_BY_ID, guessCategory, normalize } from './categories.js';
-import { prefs } from './store.js';
+import { prefs, savePrefs } from './store.js';
+import { addDays, fromISO, todayISO } from './dates.js';
 import { sync } from './sync.js';
 import { esc, openSheet, toast } from './ui.js';
 import { hydrate, openViewer, stripHTML, wireStrip } from './photos.js';
@@ -55,6 +56,37 @@ export function addToShopping(items, text, category, { note = null } = {}) {
 }
 
 /** Storico: quante volte ogni prodotto è stato messo in lista (anche quelli già comprati). */
+/**
+ * Previsioni: per ogni prodotto messo in lista almeno 3 volte (in giorni
+ * diversi) calcola ogni quanti giorni serve di solito. Se è passato quasi
+ * quel tempo e non è già in lista, probabilmente sta finendo.
+ */
+export function predictions(items, today = todayISO()) {
+  const byKey = new Map();
+  for (const it of items.everything()) {
+    const key = normalize(it.name);
+    if (!key || !it.created_at) continue;
+    const day = it.created_at.slice(0, 10);
+    const h = byKey.get(key) || { key, name: it.name, category: it.category, days: new Set() };
+    h.days.add(day);
+    if (day >= [...h.days].sort().pop()) Object.assign(h, { name: it.name, category: it.category });
+    byKey.set(key, h);
+  }
+  const open = new Set(items.all().filter((i) => !i.done).map((i) => normalize(i.name)));
+  const out = [];
+  for (const h of byKey.values()) {
+    if (open.has(h.key)) continue;
+    const days = [...h.days].sort();
+    if (days.length < 3) continue;
+    const gaps = days.slice(1).map((d, i) => Math.round((fromISO(d) - fromISO(days[i])) / 864e5)).sort((a, b) => a - b);
+    const every = gaps[Math.floor(gaps.length / 2)]; // mediana: non si fa ingannare da una settimana strana
+    if (every < 2) continue;
+    const since = Math.round((fromISO(today) - fromISO(days[days.length - 1])) / 864e5);
+    if (since >= Math.round(every * 0.85) && since <= every * 3) out.push({ ...h, every, since, ratio: since / every });
+  }
+  return out.sort((a, b) => b.ratio - a.ratio).slice(0, 10);
+}
+
 function history(items) {
   const map = new Map();
   for (const it of items.everything()) {
@@ -79,6 +111,7 @@ export function mountSpesa(root, items, { setSubtitle, onTaken }) {
       </button>
       <ul class="suggest" id="suggest" hidden></ul>
     </form>
+    <section id="smart" class="smart"></section>
     <section id="habits" class="habits"></section>
     <section id="list"></section>`;
 
@@ -86,6 +119,62 @@ export function mountSpesa(root, items, { setSubtitle, onTaken }) {
   const input = root.querySelector('#add-input');
   const suggest = root.querySelector('#suggest');
   const habits = root.querySelector('#habits');
+  const smart = root.querySelector('#smart');
+
+  // ---- previsioni: "forse sta finendo" (e, se scelto, aggiunta automatica) ----
+
+  let autoBusy = false;
+
+  function renderSmart() {
+    const list = predictions(items);
+    const auto = Boolean(prefs.autoShopping);
+    if (auto && list.length && !autoBusy) {
+      // aggiunge da solo, al massimo una volta al giorno per prodotto
+      const done = { ...(prefs.autoAdded || {}) };
+      const today = todayISO();
+      const fresh = list.filter((p) => done[p.key] !== today);
+      if (fresh.length) {
+        for (const p of fresh) done[p.key] = today;
+        savePrefs({ autoAdded: done });
+        autoBusy = true; // ogni aggiunta ridisegna la lista: evitiamo di rientrare qui
+        try {
+          for (const p of fresh) addToShopping(items, p.name, p.category);
+        } finally {
+          autoBusy = false;
+        }
+        toast(`✨ Aggiunti da soli: ${fresh.map((p) => p.name).join(', ')}`, { duration: 5000 });
+        return; // la lista cambia e si ridisegna da sola
+      }
+    }
+    smart.hidden = !list.length && !auto;
+    smart.innerHTML = `
+      <div class="smart-head">
+        <h3 class="section-label">✨ Forse sta finendo</h3>
+        <label class="toggle mini"><span>Aggiungi da solo</span><input type="checkbox" id="auto-shop" ${auto ? 'checked' : ''} /><i aria-hidden="true"></i></label>
+      </div>
+      ${list.length
+        ? `<div class="chips wrap">${list
+            .map((p) => `<button type="button" class="chip smart-chip" data-name="${esc(p.name)}" data-cat="${esc(p.category || '')}"><span aria-hidden="true">+</span> ${esc(p.name)} <small>ogni ~${p.every} gg</small></button>`)
+            .join('')}</div>
+          ${list.length > 1 ? '<button type="button" class="link-btn" data-smart-all>Aggiungi tutti</button>' : ''}`
+        : '<p class="hint">Niente per ora: l\'app impara ogni quanto comprate le cose e ve le propone qui.</p>'}`;
+  }
+
+  smart.addEventListener('click', (e) => {
+    const chip = e.target.closest('.smart-chip');
+    if (chip) return add(chip.dataset.name, chip.dataset.cat || undefined);
+    if (e.target.closest('[data-smart-all]')) {
+      const list = predictions(items);
+      for (const p of list) addToShopping(items, p.name, p.category);
+      toast(`${list.length} prodotti aggiunti alla lista`);
+    }
+  });
+  smart.addEventListener('change', (e) => {
+    if (e.target.id !== 'auto-shop') return;
+    savePrefs({ autoShopping: e.target.checked });
+    toast(e.target.checked ? 'Da ora aggiungo da solo quello che sta finendo ✨' : 'Ok, li propongo soltanto');
+    renderSmart();
+  });
   const list = root.querySelector('#list');
 
   const activeKeys = () => new Set(items.all().filter((i) => !i.done).map((i) => normalize(i.name)));
@@ -152,12 +241,13 @@ export function mountSpesa(root, items, { setSubtitle, onTaken }) {
   function renderHabits() {
     const active = activeKeys();
     const hist = history(items);
+    const predicted = new Set(predictions(items).map((p) => p.key)); // già proposti sopra
     let chips;
     let title;
     if (hist.length) {
       title = 'Abituali';
       chips = hist
-        .filter((h) => !active.has(h.key))
+        .filter((h) => !active.has(h.key) && !predicted.has(h.key))
         .sort((a, b) => b.count - a.count || b.last - a.last)
         .slice(0, 12)
         .map((h) => ({ name: h.name, cat: h.category }));
@@ -241,6 +331,7 @@ export function mountSpesa(root, items, { setSubtitle, onTaken }) {
     list.innerHTML = html;
     hydrate(list);
     renderHabits();
+    renderSmart();
   }
 
   list.addEventListener('click', (e) => {

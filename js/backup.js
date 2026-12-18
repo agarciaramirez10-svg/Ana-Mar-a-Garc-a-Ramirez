@@ -1,7 +1,5 @@
-// Esportazioni: movimenti in formato Excel (CSV) e copia di sicurezza completa
-// di tutti i dati dell'app, che si può anche ripristinare.
+// Copia di sicurezza completa di tutti i dati dell'app, che si può anche ripristinare.
 
-import { catOf } from './money.js';
 import { todayISO } from './dates.js';
 import { prefs, savePrefs } from './store.js';
 import { toast } from './ui.js';
@@ -24,34 +22,6 @@ async function deliver(filename, text, type) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   return true;
-}
-
-const csvCell = (v) => {
-  const s = String(v ?? '');
-  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-const KIND = { expense: 'Uscita', income: 'Entrata' };
-
-/** CSV con ";" e virgola decimale: Excel e Numbers in italiano lo aprono direttamente. */
-export async function exportMovementsCSV(movements, label) {
-  const rows = [['Data', 'Tipo', 'Categoria', 'Descrizione', 'Importo (€)', 'Pagato da', 'Registrato da']];
-  const sorted = [...movements].sort((a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at));
-  for (const m of sorted) {
-    const sign = m.kind === 'expense' ? -1 : 1;
-    rows.push([
-      m.date.split('-').reverse().join('/'),
-      KIND[m.kind] || m.kind,
-      catOf(m.category).label,
-      m.description || '',
-      ((sign * m.amount_cents) / 100).toFixed(2).replace('.', ','),
-      m.paid_by || '',
-      m.created_by || '',
-    ]);
-  }
-  const text = '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
-  const ok = await deliver(`Insieme - movimenti ${label}.csv`, text, 'text/csv');
-  if (ok) toast('File Excel pronto');
 }
 
 /** Copia completa di tutte le sezioni in un unico file. */

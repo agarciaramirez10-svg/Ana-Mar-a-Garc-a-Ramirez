@@ -3,6 +3,7 @@
 import { prefs, savePrefs } from './store.js';
 import { sync } from './sync.js';
 import { esc, openSheet, toast } from './ui.js';
+import { exportBackup, importBackup } from './backup.js';
 import { enablePush, disablePush, PUSH_KINDS, pushPrefs, pushState, setPushPref, testPush } from './push.js';
 
 export const STATUS_LABEL = {
@@ -16,7 +17,7 @@ export const STATUS_LABEL = {
   error: 'Errore di sincronizzazione',
 };
 
-export function openSettings() {
+export function openSettings(collections = null) {
   let body;
   const onStatus = () => body && draw();
   sync.addEventListener('status', onStatus);
@@ -95,6 +96,17 @@ export function openSettings() {
           <p class="hint">Si apre WhatsApp, Messaggi o Mail: l’altra persona riceve il link dell’app e il codice. Deve aprire il link in Safari, aggiungere l’app alla schermata Home, creare un account e scegliere “Hai un codice?”.</p>
         </div>
         <button type="button" class="link-btn" id="logout">Esci (${esc(sync.user?.email || '')})</button>`;
+    }
+    if (collections) {
+      html += `
+        <div class="card">
+          <h3>💾 Copia di sicurezza</h3>
+          <p class="hint">Un file con tutta l'app (messaggi, spesa, cene, casa, promemoria) da salvare su iCloud Drive. ${prefs.lastBackup ? `Ultima copia: ${esc(prefs.lastBackup.split('-').reverse().join('/'))}.` : 'Non hai ancora fatto nessuna copia.'}</p>
+          <div class="stack">
+            <button type="button" class="btn" id="backup-now">💾 Fai la copia</button>
+            <label class="btn file-btn">↩︎ Ripristina da una copia<input type="file" accept=".json,application/json" id="backup-restore" hidden /></label>
+          </div>
+        </div>`;
     }
     body.innerHTML = html;
     wire();
@@ -244,6 +256,21 @@ export function openSettings() {
     });
 
     body.querySelector('#logout')?.addEventListener('click', () => sync.signOut());
+    body.querySelector('#backup-now')?.addEventListener('click', async () => {
+      await exportBackup(collections);
+      draw();
+    });
+    body.querySelector('#backup-restore')?.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const n = await importBackup(file, collections);
+        toast(n ? `Ripristino completato: ${n} elementi recuperati` : 'Era già tutto aggiornato');
+      } catch (err) {
+        toast(err.message || 'File non valido', { duration: 6000 });
+      }
+      e.target.value = '';
+    });
   }
 }
 

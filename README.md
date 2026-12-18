@@ -6,14 +6,15 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 
 ## Stato
 
-| Sezione | Stato |
+| Sezione | |
 |---|---|
-| ☀️ Oggi | ✅ Bacheca di casa: messaggi per oggi, per un altro giorno o fissati, con "visto"; cena di stasera; scorciatoia per Google Calendar |
-| 🛒 Spesa | ✅ Lista per reparto, quantità ("2 latte"), note, prodotti abituali, suggerimenti, "nel carrello", invio della lista |
-| 🍽️ Cene | ✅ Menu della settimana (nella scheda Spesa), con ingredienti che vanno nella lista in un tocco |
-| 🧴 Scorte | ✅ (in Casa) Medicine, igiene e creme con scadenza, stato (c'è / sta finendo / finito), confezioni di scorta (quando si apre l'ultima va da sola nella spesa; quando si compra torna tra le scorte), controlli periodici, elenco base per Alis, foto; avvisi al mattino per scadenze e controlli |
-| 🏠 Casa | ✅ Riparazioni per stanza, con cose da fare e cose da comprare (che vanno nella spesa in un tocco); stanze modificabili |
-| 💶 Soldi | ✅ Movimenti (chi ha pagato cosa), rate in corso (PayPal, Shein, Klarna…), scadenze con rate pagate/rimanenti, riepilogo per categoria e per anno, budget con avvisi, esportazione Excel, copia di sicurezza e ripristino |
+| ☀️ Oggi | Saluto, riepilogo (da fare oggi, messaggi da leggere, spesa, riparazioni), azioni rapide, promemoria di oggi, cena di stasera, bacheca dei messaggi con foto |
+| 🔁 Promemoria | Cose che si ripetono (ogni giorno, certi giorni della settimana, un giorno del mese, una data all'anno), per tutte e due o per una persona; compaiono da soli in Oggi e arriva un avviso al mattino |
+| 🛒 Spesa | Lista per reparto con foto; "Forse sta finendo": l'app impara ogni quanto si comprano le cose e le propone (o le aggiunge da sola) |
+| 🍽️ Cene | Menu della settimana; "Proponi le cene" riempie le sere vuote con le vostre cene preferite |
+| 🏠 Casa | Riparazioni per stanza con cose da fare, da comprare e foto |
+
+Le sezioni Soldi e Scorte sono state tolte dall'app (i dati restano nel database).
 
 ## Come funziona la condivisione
 
@@ -30,14 +31,6 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 5. Pubblica la nuova versione (vedi sotto). Nell'app tocca l'icona 👤 in alto a destra, crea l'account e poi **Crea la casa**. Comparirà un codice di 6 caratteri.
 6. Sull'altro iPhone: apri l'app, crea l'account, scegli **Hai un codice?** e inserisci il codice.
 
-## Soldi
-
-- Ogni spesa registra **chi l'ha pagata**: nel riepilogo si vede quanto ha pagato ognuna e per cosa.
-- **Da pagare** raccoglie rate e scadenze: mutuo, finestre, assicurazione, ma anche gli acquisti a rate (PayPal in 3 rate, Shein, Klarna, Scalapay…). Con "✓ Pagata" la spesa viene registrata e la rata passa al mese dopo.
-- **Rate in corso** (in Movimenti) mostra quanto resta da pagare per ogni acquisto a rate, diviso per persona.
-- **Risparmio**: salvadanai (Vacanza, Per Alis, e quelli che volete) con obiettivo, scadenza e quanto mettere da parte al mese; **progetti e corsi** (patente, corsi vostri, danza, nuoto, musica di Alis…) con i loro costi: quando un costo è pagato finisce nei Movimenti.
-
-I nomi delle due persone sono in `js/money.js` (`PEOPLE`) e devono essere uguali a "Il tuo nome" nelle impostazioni dell'app.
 
 ## Foto
 

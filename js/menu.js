@@ -41,6 +41,7 @@ export function mountMenu(root, { meals, items }, { setSubtitle }) {
       <button type="button" class="week-label" data-nav="0" id="week-label"></button>
       <button type="button" class="icon-btn" data-nav="7" aria-label="Settimana successiva">›</button>
     </div>
+    <button type="button" class="btn primary wide" id="week-auto">✨ Proponi le cene della settimana</button>
     <ul class="days" id="days"></ul>
     <button type="button" class="share-btn" id="week-shop">🛒 Tutti gli ingredienti nella spesa</button>`;
 
@@ -83,6 +84,39 @@ export function mountMenu(root, { meals, items }, { setSubtitle }) {
   days.addEventListener('click', (e) => {
     const b = e.target.closest('[data-action=edit]');
     if (b) editDay(b.closest('[data-date]').dataset.date);
+  });
+
+  // Riempie le sere vuote (da oggi in poi) con le vostre cene: le preferite
+  // più spesso, senza ripetere quelle dei 7 giorni prima o già in settimana.
+  root.querySelector('#week-auto').addEventListener('click', () => {
+    const t = todayISO();
+    const favs = pastDinners(meals);
+    if (!favs.length) return toast('Prima segnate qualche cena: poi le propongo io, imparando dai vostri piatti');
+    const dates = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).filter((d) => d >= t);
+    const empty = dates.filter((d) => !mealsOn(d).some((m) => m.title));
+    if (!empty.length) return toast('Le cene di questa settimana sono già tutte pianificate');
+    const recent = new Set(
+      meals.all().filter((m) => m.title && m.date >= addDays(weekStart, -7) && m.date < addDays(weekStart, 7)).map((m) => normalize(m.title)),
+    );
+    const added = [];
+    for (const d of empty) {
+      let pool = favs.filter((f) => !recent.has(normalize(f.title)));
+      if (!pool.length) pool = favs.filter((f) => !added.some((a) => normalize(a.title) === normalize(f.title)));
+      if (!pool.length) break;
+      // sorteggio pesato: le cene fatte più spesso escono più spesso
+      const weights = pool.map((f) => f.count + 1);
+      let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+      const pick = pool[weights.findIndex((w) => (r -= w) < 0)] || pool[0];
+      meals.upsert({ date: d, title: pick.title, ingredients: [...(pick.ingredients || [])] });
+      recent.add(normalize(pick.title));
+      added.push(pick);
+    }
+    if (!added.length) return toast('Servono più cene diverse per proporre la settimana');
+    const ingr = [...new Map(added.flatMap((a) => a.ingredients || []).map((x) => [normalize(x), x])).values()];
+    toast(`✨ ${added.length} ${added.length === 1 ? 'cena proposta' : 'cene proposte'}: toccale per cambiarle`, {
+      duration: 7000,
+      ...(ingr.length ? { action: 'Ingredienti in spesa', onAction: () => sendToShopping(items, ingr) } : {}),
+    });
   });
 
   root.querySelector('#week-shop').addEventListener('click', () => {

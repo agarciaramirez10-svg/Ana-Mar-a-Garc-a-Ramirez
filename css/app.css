@@ -1061,3 +1061,40 @@ body.scrolled .addbar {
   backdrop-filter: blur(14px);
 }
 .chips.wrap.filter-chips { margin: 12px 0 18px; }
+
+/* ---- spesa che impara ---- */
+.smart {
+  margin: 0 0 18px; padding: 14px 14px 10px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--c-spesa) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--c-spesa) 18%, transparent);
+}
+.smart[hidden] { display: none; }
+.smart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.smart-head .section-label { margin: 0; }
+.smart-chip small { color: var(--muted); font-size: 12px; margin-left: 2px; }
+.smart .hint { margin: 0 0 4px; }
+.toggle.mini { min-height: 0; border: 0; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.toggle.mini i { width: 40px; height: 24px; }
+.toggle.mini i::after { width: 18px; height: 18px; }
+.toggle.mini input:checked + i::after { transform: translateX(16px); }
+
+/* ---- promemoria ---- */
+.routine-empty {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  margin: 0 0 14px; padding: 14px 16px; text-align: left;
+  border-radius: var(--radius); border: 1.5px dashed color-mix(in srgb, var(--c-oggi) 35%, var(--line));
+  background: color-mix(in srgb, var(--c-oggi) 6%, var(--surface)); color: var(--muted); font-size: 14.5px;
+}
+.routine-empty > span:first-child { font-size: 26px; }
+.routine-empty b { color: var(--text); }
+.item.routine.done .item-name { text-decoration: line-through; color: var(--muted); }
+.day-picks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.day-pick {
+  height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+  font-family: var(--round); font-weight: 700; font-size: 14px; color: var(--muted); padding: 0;
+}
+.day-pick.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tile.t-oggi { --c: var(--c-oggi); }
+#week-auto { margin-bottom: 14px; }
+.quick button { font-size: 14px; white-space: nowrap; padding: 0 6px; }
