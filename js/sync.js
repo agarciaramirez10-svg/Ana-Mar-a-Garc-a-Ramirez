@@ -207,6 +207,12 @@ class Sync extends EventTarget {
     return this.resyncing;
   }
 
+  /** Avviso subito all'altra persona (es. "sono al supermercato"); senza rete non parte. */
+  ping(type, extra = {}) {
+    if (!this.started) return;
+    this.client.functions.invoke('notify', { body: { type, ...extra } }).catch(() => {});
+  }
+
   // ---- avvisi all'altra persona ----
 
   /**

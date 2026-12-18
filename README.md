@@ -8,9 +8,9 @@ L'app di casa per noi due: **bacheca**, **spesa**, **cene**, **riparazioni** e *
 
 | Sezione | |
 |---|---|
-| ☀️ Oggi | Saluto, riepilogo (da fare oggi, messaggi da leggere, spesa, riparazioni), azioni rapide, promemoria di oggi, cena di stasera, bacheca dei messaggi con foto |
-| 🔁 Promemoria | Cose che si ripetono (ogni giorno, certi giorni della settimana, un giorno del mese, una data all'anno), per tutte e due o per una persona; compaiono da soli in Oggi e arriva un avviso al mattino |
-| 🛒 Spesa | Lista per reparto con foto; "Forse sta finendo": l'app impara ogni quanto si comprano le cose e le propone (o le aggiunge da sola) |
+| ☀️ Oggi | Saluto, ✨ "Scrivi come parli" (una frase diventa spesa, promemoria o messaggio, con anteprima), riepilogo, promemoria di oggi, cena di stasera, bacheca con foto |
+| 🔁 Promemoria | Di una volta o che si ripetono (giorno, settimana, mese, anno), con orario facoltativo e avviso all'ora o 15/30/60 minuti prima; avviso al mattino e riassunto di domani alle 21 |
+| 🛒 Spesa | Lista per reparto con foto; "Forse sta finendo" impara ogni quanto si comprano le cose; modalità supermercato (avvisa l'altra, evidenzia le aggiunte, schermo acceso, svuota il carrello alla fine) |
 | 🍽️ Cene | Menu della settimana; "Proponi le cene" riempie le sere vuote con le vostre cene preferite |
 | 🏠 Casa | Riparazioni per stanza con cose da fare, da comprare e foto |
 

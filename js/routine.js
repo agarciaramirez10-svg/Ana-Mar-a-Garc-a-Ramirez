@@ -28,6 +28,7 @@ export const isoWeekday = (iso) => ((fromISO(iso).getDay() + 6) % 7) + 1;
 /** Il promemoria cade in questa data? */
 export function isDue(r, iso) {
   const d = fromISO(iso);
+  if (r.freq === 'once') return r.date === iso;
   if (r.freq === 'daily') return true;
   if (r.freq === 'weekly') return (r.days || []).includes(isoWeekday(iso));
   if (r.freq === 'monthly') {
@@ -45,12 +46,26 @@ export function isDue(r, iso) {
 
 /** Prossima data in cui cade (da oggi; se oggi è già fatto, da domani). */
 export function nextDate(r, today = todayISO()) {
+  if (r.freq === 'once') return r.date && r.date >= today && !(r.date === today && r.done_on === today) ? r.date : null;
   let d = r.done_on === today ? addDays(today, 1) : today;
   for (let i = 0; i < 400; i++, d = addDays(d, 1)) if (isDue(r, d)) return d;
   return null;
 }
 
+const atTime = (r) => (r.time ? ` alle ${r.time}` : '');
+
 export function describe(r) {
+  return describeDay(r) + atTime(r);
+}
+
+function describeDay(r) {
+  if (r.freq === 'once') {
+    if (!r.date) return 'Una volta';
+    const t = todayISO();
+    if (r.date === t) return 'Oggi';
+    if (r.date === addDays(t, 1)) return 'Domani';
+    return capitalize(fromISO(r.date).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }));
+  }
   if (r.freq === 'daily') return 'Ogni giorno';
   if (r.freq === 'weekly') {
     const days = [...(r.days || [])].sort();
@@ -70,7 +85,7 @@ export function dueToday(routines, today = todayISO()) {
   return routines
     .all()
     .filter((r) => isDue(r, today) && (!r.who || !PEOPLE.includes(prefs.displayName) || r.who === prefs.displayName))
-    .sort((a, b) => (a.done_on === today) - (b.done_on === today) || a.text.localeCompare(b.text));
+    .sort((a, b) => (a.done_on === today) - (b.done_on === today) || (a.time || '99').localeCompare(b.time || '99') || a.text.localeCompare(b.text));
 }
 
 export function routineRowHTML(r, today = todayISO()) {
@@ -81,8 +96,8 @@ export function routineRowHTML(r, today = todayISO()) {
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <button type="button" class="item-body" data-rt="edit">
-        <span class="item-line"><span class="item-name">${r.emoji ? `${esc(r.emoji)} ` : ''}${esc(r.text)}</span></span>
-        <span class="item-meta">${esc([describe(r), r.who ? `per ${r.who}` : ''].filter(Boolean).join(' · '))}</span>
+        <span class="item-line">${r.time ? `<span class="rt-time">${esc(r.time)}</span>` : ''}<span class="item-name">${r.emoji ? `${esc(r.emoji)} ` : ''}${esc(r.text)}</span></span>
+        <span class="item-meta">${esc([r.freq === 'once' ? '' : describeDay(r), r.who ? `per ${r.who}` : ''].filter(Boolean).join(' · ') || 'Una volta')}</span>
       </button>
     </li>`;
 }
@@ -106,7 +121,9 @@ export function editRoutine(routines, id, preset = null) {
   const existing = id ? routines.get(id) : null;
   const s = existing
     ? { ...existing, days: [...(existing.days || [])] }
-    : { text: '', emoji: '', freq: 'weekly', days: [isoWeekday(todayISO())], monthday: fromISO(todayISO()).getDate(), yearday: todayISO().slice(5), who: '', ...(preset || {}) };
+    : { text: '', emoji: '', freq: 'weekly', days: [isoWeekday(todayISO())], monthday: fromISO(todayISO()).getDate(), yearday: todayISO().slice(5), date: todayISO(), time: '', before: 0, who: '', ...(preset || {}) };
+  if (!s.date) s.date = todayISO();
+  if (!s.days) s.days = [isoWeekday(todayISO())];
 
   openSheet({
     title: existing ? 'Promemoria' : 'Nuovo promemoria',
@@ -116,12 +133,17 @@ export function editRoutine(routines, id, preset = null) {
         body.innerHTML = `
           <form class="form" id="rt-form">
             <label class="field"><span>Cosa</span><input name="text" value="${esc(s.text)}" placeholder="es. Buttare la plastica" autocapitalize="sentences" required /></label>
-            <div class="field"><span>Quando</span>${seg('freq', [['daily', 'Ogni giorno'], ['weekly', 'Settimana'], ['monthly', 'Mese'], ['yearly', 'Anno']], s.freq)}</div>
+            <div class="field"><span>Quando</span>${seg('freq', [['once', 'Una volta'], ['daily', 'Ogni giorno'], ['weekly', 'Settim.'], ['monthly', 'Mese'], ['yearly', 'Anno']], s.freq)}</div>
+            ${s.freq === 'once' ? `<label class="field"><span>Che giorno</span><input type="date" name="date" value="${esc(s.date)}" min="${todayISO()}" /></label>` : ''}
             ${s.freq === 'weekly' ? `<div class="field"><span>Quali giorni</span><div class="day-picks">${DOW.map((d, i) => `<button type="button" class="day-pick${s.days.includes(i + 1) ? ' on' : ''}" data-day="${i + 1}" aria-pressed="${s.days.includes(i + 1)}">${d}</button>`).join('')}</div></div>` : ''}
             ${s.freq === 'monthly' ? `<label class="field"><span>Che giorno del mese</span><select name="monthday" class="select">${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${Number(s.monthday) === i + 1 ? 'selected' : ''}>il ${i + 1}</option>`).join('')}</select><small>Nei mesi più corti diventa l'ultimo giorno del mese.</small></label>` : ''}
             ${s.freq === 'yearly' ? `<label class="field"><span>Che giorno dell'anno</span><input type="date" name="yearday" value="${esc(`${new Date().getFullYear()}-${s.yearday || todayISO().slice(5)}`)}" /><small>Per compleanni, anniversari, assicurazioni, revisione dell'auto…</small></label>` : ''}
+            <div class="two-cols">
+              <label class="field"><span>Ora (facoltativa)</span><input type="time" name="time" value="${esc(s.time || '')}" /></label>
+              <label class="field"><span>Avviso</span><select name="before" class="select" ${s.time ? '' : 'disabled'}>${[[0, "All'ora"], [15, '15 min prima'], [30, '30 min prima'], [60, '1 ora prima']].map(([v, l]) => `<option value="${v}" ${Number(s.before || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+            </div>
             <div class="field"><span>Per chi</span>${seg('who', [['', 'Tutte e due'], ...PEOPLE.map((p) => [p, p])], s.who || '')}</div>
-            <p class="hint">${next ? `Prossima volta: <b>${esc(next === todayISO() ? 'oggi' : next === addDays(todayISO(), 1) ? 'domani' : fromISO(next).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))}</b>. Arriva anche un avviso al mattino.` : ''}</p>
+            <p class="hint">${next ? `Prossima volta: <b>${esc(next === todayISO() ? 'oggi' : next === addDays(todayISO(), 1) ? 'domani' : fromISO(next).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))}${s.time ? ` alle ${esc(s.time)}` : ''}</b>. ${s.time ? `Ti arriva un avviso ${Number(s.before) ? `${s.before === 60 || Number(s.before) === 60 ? "un'ora" : `${s.before} minuti`} prima` : "all'ora giusta"}.` : 'Arriva anche un avviso al mattino.'}` : ''}</p>
             <p class="form-error" id="rt-error" hidden></p>
             <div class="form-actions">
               ${existing ? '<button type="button" class="btn danger" id="rt-delete">Elimina</button>' : ''}
@@ -135,6 +157,9 @@ export function editRoutine(routines, id, preset = null) {
           if (name === 'freq' || name === 'who') s[name] = value;
           else if (name === 'monthday') s.monthday = Number(value);
           else if (name === 'yearday' && value) s.yearday = value.slice(5);
+          else if (name === 'date' && value) s.date = value;
+          else if (name === 'time') s.time = value;
+          else if (name === 'before') s.before = Number(value);
           else return;
           draw(); // aggiorna "prossima volta" e i campi
         });
@@ -163,6 +188,9 @@ export function editRoutine(routines, id, preset = null) {
             days: s.freq === 'weekly' ? s.days : [],
             monthday: s.freq === 'monthly' ? Number(s.monthday) || 1 : null,
             yearday: s.freq === 'yearly' ? s.yearday : null,
+            date: s.freq === 'once' ? s.date : null,
+            time: s.time || null,
+            before: s.time ? Number(s.before) || 0 : 0,
             who: s.who || null,
             done_on: existing?.done_on || null,
           });
@@ -187,7 +215,11 @@ export function manageRoutines(routines) {
     render(body, close) {
       function draw() {
         const t = todayISO();
-        const list = routines.all().map((r) => ({ r, next: nextDate(r, t) })).sort((a, b) => (a.next || '9').localeCompare(b.next || '9'));
+        const list = routines
+          .all()
+          .map((r) => ({ r, next: nextDate(r, t) }))
+          .filter(({ r, next }) => r.freq !== 'once' || next) // quelli di una volta già passati spariscono
+          .sort((a, b) => (a.next || '9').localeCompare(b.next || '9') || (a.r.time || '99').localeCompare(b.r.time || '99'));
         const have = new Set(routines.all().map((r) => r.text.toLowerCase()));
         const ideas = STARTERS.filter((x) => !have.has(x.text.toLowerCase()));
         body.innerHTML = `

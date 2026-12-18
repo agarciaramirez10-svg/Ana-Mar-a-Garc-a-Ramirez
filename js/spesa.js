@@ -111,6 +111,7 @@ export function mountSpesa(root, items, { setSubtitle, onTaken }) {
       </button>
       <ul class="suggest" id="suggest" hidden></ul>
     </form>
+    <section id="shop-mode"></section>
     <section id="smart" class="smart"></section>
     <section id="habits" class="habits"></section>
     <section id="list"></section>`;
@@ -120,6 +121,65 @@ export function mountSpesa(root, items, { setSubtitle, onTaken }) {
   const suggest = root.querySelector('#suggest');
   const habits = root.querySelector('#habits');
   const smart = root.querySelector('#smart');
+  const shopBox = root.querySelector('#shop-mode');
+
+  // ---- 🛒 modalità supermercato ----
+
+  let wakeLock = null;
+  const inStore = () => Boolean(prefs.shopMode?.since);
+
+  async function keepAwake(on) {
+    try {
+      if (on && !wakeLock && navigator.wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener?.('release', () => (wakeLock = null));
+      } else if (!on && wakeLock) {
+        await wakeLock.release();
+        wakeLock = null;
+      }
+    } catch {
+      /* lo schermo può spegnersi: non è grave */
+    }
+  }
+  const onVisible = () => document.visibilityState === 'visible' && inStore() && keepAwake(true);
+  document.addEventListener('visibilitychange', onVisible);
+
+  function renderShopMode() {
+    root.classList.toggle('in-store', inStore());
+    if (!inStore()) {
+      shopBox.innerHTML = `<button type="button" class="store-start" data-store="start"><span aria-hidden="true">🛒</span> Sono al supermercato</button>`;
+      return;
+    }
+    const mins = Math.max(0, Math.round((Date.now() - Date.parse(prefs.shopMode.since)) / 60000));
+    const left = items.all().filter((i) => !i.done).length;
+    shopBox.innerHTML = `
+      <div class="store-banner">
+        <span><b>🛒 Al supermercato</b><br /><small>${left ? `${left} da prendere` : 'Preso tutto 🎉'} · da ${mins < 1 ? 'adesso' : `${mins} min`}. Le cose che aggiunge l'altra compaiono con ✨.</small></span>
+        <button type="button" class="btn" data-store="end">Ho finito</button>
+      </div>`;
+  }
+
+  shopBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-store]');
+    if (!b) return;
+    if (b.dataset.store === 'start') {
+      savePrefs({ shopMode: { since: new Date().toISOString() } });
+      keepAwake(true);
+      sync.ping('shop_start');
+      toast("Buona spesa! Ho avvisato l'altra: se le serve qualcosa lo vedi subito qui");
+    } else {
+      const done = items.all().filter((i) => i.done);
+      savePrefs({ shopMode: null });
+      keepAwake(false);
+      if (done.length) items.upsertMany(done.map((i) => ({ id: i.id, deleted: true })));
+      sync.ping('shop_end', { count: done.length });
+      toast(done.length ? `Spesa finita: ${done.length} ${done.length === 1 ? 'prodotto' : 'prodotti'} presi ✓` : 'Modalità supermercato chiusa', {
+        ...(done.length ? { action: 'Annulla', onAction: () => items.upsertMany(done.map((i) => ({ id: i.id, deleted: false }))) } : {}),
+      });
+    }
+    render();
+  });
+  if (inStore()) keepAwake(true);
 
   // ---- previsioni: "forse sta finendo" (e, se scelto, aggiunta automatica) ----
 
@@ -272,8 +332,10 @@ export function mountSpesa(root, items, { setSubtitle, onTaken }) {
 
   function itemHTML(it) {
     const meta = [it.note, it.added_by && it.added_by !== prefs.displayName ? `da ${it.added_by}` : ''].filter(Boolean).join(' · ');
+    // in negozio: le cose aggiunte dall'altra dopo l'inizio della spesa
+    const fresh = inStore() && !it.done && it.created_at > prefs.shopMode.since && it.added_by !== prefs.displayName;
     return `
-      <li class="item${it.done ? ' done' : ''}" data-id="${esc(it.id)}">
+      <li class="item${it.done ? ' done' : ''}${fresh ? ' fresh' : ''}" data-id="${esc(it.id)}">
         <button type="button" class="check" data-action="toggle" aria-label="${it.done ? 'Rimetti in lista' : 'Preso'}: ${esc(it.name)}" aria-pressed="${it.done}">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -332,6 +394,7 @@ export function mountSpesa(root, items, { setSubtitle, onTaken }) {
     hydrate(list);
     renderHabits();
     renderSmart();
+    renderShopMode();
   }
 
   list.addEventListener('click', (e) => {
@@ -455,5 +518,9 @@ export function mountSpesa(root, items, { setSubtitle, onTaken }) {
 
   items.addEventListener('change', render);
   render();
-  return () => items.removeEventListener('change', render);
+  return () => {
+    items.removeEventListener('change', render);
+    document.removeEventListener('visibilitychange', onVisible);
+    keepAwake(false);
+  };
 }

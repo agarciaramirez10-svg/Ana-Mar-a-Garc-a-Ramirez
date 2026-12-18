@@ -25,7 +25,7 @@ const collections = {
     'id', 'household_id', 'room_id', 'title', 'note', 'todos', 'to_buy', 'photos', 'done', 'created_by', 'deleted', 'created_at', 'updated_at',
   ]),
   routines: new Collection('routines', 'routines', [
-    'id', 'household_id', 'text', 'emoji', 'freq', 'days', 'monthday', 'yearday', 'who', 'done_on', 'done_by', 'deleted', 'created_at', 'updated_at',
+    'id', 'household_id', 'text', 'emoji', 'freq', 'days', 'monthday', 'yearday', 'date', 'time', 'before', 'who', 'done_on', 'done_by', 'deleted', 'created_at', 'updated_at',
   ]),
 };
 

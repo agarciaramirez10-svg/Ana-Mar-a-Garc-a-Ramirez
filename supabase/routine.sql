@@ -39,3 +39,28 @@ begin
 end $$;
 
 notify pgrst, 'reload schema';
+
+-- Promemoria di una volta e con orario.
+alter table public.routines add column if not exists date date;
+alter table public.routines add column if not exists time text check (time is null or time ~ '^\d{2}:\d{2}$');
+alter table public.routines add column if not exists before integer not null default 0 check (before between 0 and 240);
+alter table public.routines drop constraint if exists routines_freq_check;
+alter table public.routines add constraint routines_freq_check check (freq in ('once', 'daily', 'weekly', 'monthly', 'yearly'));
+
+-- Ogni minuto: avvisi all'ora giusta e, alle 21 italiane, il riassunto di domani.
+create extension if not exists pg_net with schema extensions;
+create extension if not exists pg_cron;
+select cron.unschedule(jobname) from cron.job where jobname = 'insieme-minuto';
+select cron.schedule('insieme-minuto', '* * * * *', $$
+  select net.http_post(
+    url := 'https://lrnuphvyoqfyeloyftpw.supabase.co/functions/v1/notify',
+    body := '{"type": "tick"}'::jsonb,
+    headers := '{"Content-Type": "application/json"}'::jsonb
+  );
+$$);
+
+-- Il registro di net delle chiamate non serve: si svuota ogni notte.
+select cron.unschedule(jobname) from cron.job where jobname = 'insieme-pulizia-net';
+select cron.schedule('insieme-pulizia-net', '15 3 * * *', $$ delete from net._http_response where created < now() - interval '1 day'; $$);
+
+notify pgrst, 'reload schema';

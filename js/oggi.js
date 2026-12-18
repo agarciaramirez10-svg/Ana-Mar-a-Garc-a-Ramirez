@@ -7,7 +7,9 @@ import { sync } from './sync.js';
 import { esc, openSheet, toast } from './ui.js';
 import { hydrate, openViewer, stripHTML, wireStrip } from './photos.js';
 import { addToShopping } from './spesa.js';
-import { dueToday, editRoutine, manageRoutines, routineRowHTML, toggleDone } from './routine.js';
+import { describe, dueToday, editRoutine, manageRoutines, routineRowHTML, toggleDone } from './routine.js';
+import { parseInput, splitItems } from './parse.js';
+import { normalize } from './categories.js';
 
 const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/r/day';
 
@@ -51,6 +53,15 @@ function greeting() {
 
 export function mountOggi(root, { notes, meals, shopping, repairs, routines }, { setSubtitle, setTitle }) {
   root.innerHTML = `
+    <form class="smart-box" id="smart-box" autocomplete="off">
+      <span class="smart-ico" aria-hidden="true">✨</span>
+      <textarea name="q" rows="1" enterkeyhint="send" autocapitalize="sentences" aria-label="Scrivi come parli"
+        placeholder="Scrivi o detta… «latte e pane», «domani alle 10 pediatra», «ogni lunedì plastica»"></textarea>
+      <button type="submit" class="smart-send" aria-label="Aggiungi" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </form>
+    <div id="smart-preview" class="smart-preview" hidden></div>
     <section class="tiles" id="tiles" aria-label="Riepilogo"></section>
     <div class="quick">
       <button type="button" class="q-spesa" data-quick="spesa">＋ Spesa</button>
@@ -123,6 +134,106 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
     e.preventDefault();
     const target = a.getAttribute('href') === '#oggi/promemoria' ? routinesBox : board;
     target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+
+  // ---- ✨ Scrivi come parli ----
+
+  const smartBox = root.querySelector('#smart-box');
+  const smartInput = smartBox.elements.q;
+  const smartSend = smartBox.querySelector('.smart-send');
+  const preview = root.querySelector('#smart-preview');
+  let forced = null; // tipo scelto a mano dall'anteprima
+
+  const KIND_LABEL = { shopping: '🛒 Spesa', reminder: '⏰ Promemoria', routine: '🔁 Si ripete', message: '💬 Messaggio' };
+
+  function understand() {
+    const raw = smartInput.value.trim();
+    if (!raw) return null;
+    const known = new Set(shopping.everything().map((i) => normalize(i.name)));
+    const r = parseInput(raw, { known });
+    if (!forced || forced === r.kind || (forced === 'reminder' && r.kind === 'routine')) return r;
+    if (forced === 'shopping') return { kind: 'shopping', text: raw, items: splitItems(raw).map((x) => x.charAt(0).toUpperCase() + x.slice(1)) };
+    if (forced === 'message') return { kind: 'message', text: raw.charAt(0).toUpperCase() + raw.slice(1) };
+    return { kind: 'reminder', text: r.text || raw, date: r.date || todayISO(), time: r.time || r.routine?.time || null };
+  }
+
+  function describeResult(r) {
+    if (r.kind === 'shopping') return `Nella spesa: <b>${esc(r.items.join(', '))}</b>`;
+    if (r.kind === 'routine') return `Promemoria <b>${esc(describe({ ...r.routine, days: r.routine.days || [] }).toLowerCase())}</b>: ${esc(r.text)}`;
+    if (r.kind === 'reminder') return `Promemoria <b>${esc(describe({ freq: 'once', date: r.date, time: r.time }).toLowerCase())}</b>: ${esc(r.text)}`;
+    return 'Messaggio in bacheca per oggi';
+  }
+
+  function renderPreview() {
+    const r = understand();
+    const show = Boolean(r && r.text);
+    preview.hidden = !show;
+    smartSend.hidden = !show;
+    if (!show) return;
+    const kind = r.kind === 'routine' ? 'reminder' : r.kind;
+    preview.innerHTML = `
+      <p class="smart-what">${describeResult(r)}</p>
+      <div class="smart-kinds" role="group" aria-label="Che cos'è">
+        ${['shopping', 'reminder', 'message']
+          .map((k) => `<button type="button" class="chip${k === kind ? ' on' : ''}" data-kind="${k}">${k === 'reminder' && r.kind === 'routine' ? KIND_LABEL.routine : KIND_LABEL[k]}</button>`)
+          .join('')}
+      </div>`;
+  }
+
+  smartInput.addEventListener('input', () => {
+    if (!smartInput.value.trim()) forced = null;
+    smartInput.style.height = 'auto';
+    smartInput.style.height = `${Math.min(smartInput.scrollHeight, 140)}px`;
+    renderPreview();
+  });
+  smartInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      smartBox.requestSubmit();
+    }
+  });
+  preview.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-kind]');
+    if (!b) return;
+    forced = b.dataset.kind;
+    renderPreview();
+  });
+
+  smartBox.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const r = understand();
+    if (!r || !r.text) return;
+    if (r.kind === 'shopping') {
+      const names = [];
+      for (const it of r.items) {
+        const res = addToShopping(shopping, it);
+        if (res) names.push(res.row.name);
+      }
+      toast(`🛒 In spesa: ${names.join(', ')}`);
+    } else if (r.kind === 'routine' || r.kind === 'reminder') {
+      const row = routines.upsert({
+        text: r.text,
+        emoji: null,
+        freq: r.kind === 'routine' ? r.routine.freq : 'once',
+        days: r.routine?.days || [],
+        monthday: r.routine?.monthday || null,
+        yearday: r.routine?.yearday || null,
+        date: r.kind === 'reminder' ? r.date : null,
+        time: (r.kind === 'routine' ? r.routine.time : r.time) || null,
+        before: 0,
+        who: null,
+        done_on: null,
+      });
+      toast(`${r.kind === 'routine' ? '🔁' : '⏰'} ${describe(row)}: ${row.text}`, { action: 'Modifica', onAction: () => editRoutine(routines, row.id), duration: 5000 });
+    } else {
+      const note = notes.upsert({ text: r.text, photos: [], pinned: false, for_date: todayISO(), author: prefs.displayName || null, done: false, seen_by: null });
+      sync.notify('message', note.id);
+      toast('💬 Messaggio lasciato');
+    }
+    smartInput.value = '';
+    smartInput.style.height = '';
+    forced = null;
+    renderPreview();
   });
 
   root.querySelector('.quick').addEventListener('click', (e) => {
