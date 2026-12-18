@@ -1,38 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3fae70"/>
-      <stop offset="1" stop-color="#23784a"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" fill="url(#g)"/>
-  <!-- Due mamme e la bambina in mezzo, mano nella mano -->
+  <defs><linearGradient id="gC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b7bff"/><stop offset="1" stop-color="#5b3fd1"/></linearGradient></defs>
+  <rect width="512" height="512" fill="url(#gC)"/>
+  <path d="M78 250L256 104l178 146" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
   <g fill="#fff">
-    <!-- mamma a sinistra: testa, chignon, vestito, gambe -->
-    <circle cx="136" cy="146" r="38"/>
-    <circle cx="104" cy="118" r="17"/>
-    <path d="M110 200h52c10 0 17 6 20 15l30 132c2 9-4 15-12 15H72c-8 0-14-6-12-15l30-132c3-9 10-15 20-15z"/>
-    <rect x="112" y="356" width="18" height="70" rx="9"/>
-    <rect x="142" y="356" width="18" height="70" rx="9"/>
-    <!-- mamma a destra -->
-    <circle cx="376" cy="146" r="38"/>
-    <circle cx="408" cy="118" r="17"/>
-    <path d="M350 200h52c10 0 17 6 20 15l30 132c2 9-4 15-12 15H312c-8 0-14-6-12-15l30-132c3-9 10-15 20-15z"/>
-    <rect x="352" y="356" width="18" height="70" rx="9"/>
-    <rect x="382" y="356" width="18" height="70" rx="9"/>
-    <!-- bambina con i codini -->
-    <circle cx="256" cy="246" r="30"/>
-    <circle cx="224" cy="236" r="12"/>
-    <circle cx="288" cy="236" r="12"/>
-    <path d="M240 288h32c8 0 13 5 15 11l20 78c2 7-3 12-9 12h-84c-6 0-11-5-9-12l20-78c2-6 7-11 15-11z"/>
-    <rect x="240" y="384" width="13" height="44" rx="6.5"/>
-    <rect x="259" y="384" width="13" height="44" rx="6.5"/>
+    <path d="M146 254A40 40 0 0 1 226 254L232 308Q186 332 140 308Z"/>
+    <rect x="176" y="300" width="20" height="40" rx="9"/>
+    <path d="M110 430c0-56 34-92 76-92s76 36 76 92z"/>
+    <path d="M286 254A40 40 0 0 1 366 254L372 308Q326 332 280 308Z"/>
+    <rect x="316" y="300" width="20" height="40" rx="9"/>
+    <path d="M250 430c0-56 34-92 76-92s76 36 76 92z"/>
   </g>
-  <!-- braccia: le mamme tengono per mano la bambina -->
-  <g fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M176 222l30 74"/>
-    <path d="M236 300l-24 12"/>
-    <path d="M336 222l-30 74"/>
-    <path d="M276 300l24 12"/>
+  <g fill="#fff" stroke="url(#gC)" stroke-width="9">
+    <path d="M196 432c0-44 26-72 60-72s60 28 60 72z"/>
+    <circle cx="228" cy="320" r="12"/><circle cx="284" cy="320" r="12"/>
+    <circle cx="256" cy="334" r="30"/>
   </g>
 </svg>
