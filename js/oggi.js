@@ -1,5 +1,5 @@
-// Sezione Oggi: riepilogo, promemoria di oggi, cena di stasera e bacheca
-// dei messaggi (per oggi, per i prossimi giorni o fissati).
+// Sezione Oggi: per primi i messaggi (fissati e di oggi), poi riepilogo,
+// promemoria di oggi e cena di stasera.
 
 import { addDays, longDate, relDay, todayISO, when } from './dates.js';
 import { prefs } from './store.js';
@@ -14,6 +14,7 @@ import { normalize } from './categories.js';
 const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/r/day';
 
 let showPast = false;
+let showNext = false;
 
 function whenFields(selected, date) {
   const opts = [
@@ -53,6 +54,24 @@ function greeting() {
 
 export function mountOggi(root, { notes, meals, shopping, repairs, routines }, { setSubtitle, setTitle }) {
   root.innerHTML = `
+    <section class="msg-panel" id="messaggi" aria-label="Messaggi">
+      <div class="msg-head"><h2>💬 Messaggi</h2><span class="msg-count" id="msg-count"></span></div>
+      <div id="board"></div>
+      <form class="composer" id="composer">
+        <div class="composer-line">
+          <textarea name="text" rows="1" enterkeyhint="send" autocapitalize="sentences" placeholder="Scrivi un messaggio…" aria-label="Messaggio"></textarea>
+          <button type="button" class="composer-cam" data-cam aria-label="Aggiungi una foto">📷</button>
+          <button type="submit" class="composer-send" aria-label="Invia il messaggio">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="composer-more">
+          <div id="composer-photos"></div>
+          <div class="composer-row">${whenFields('today')}</div>
+        </div>
+      </form>
+    </section>
+    <section class="tiles" id="tiles" aria-label="Riepilogo"></section>
     <form class="smart-box" id="smart-box" autocomplete="off">
       <span class="smart-ico" aria-hidden="true">✨</span>
       <textarea name="q" rows="1" enterkeyhint="send" autocapitalize="sentences" aria-label="Scrivi come parli"
@@ -62,19 +81,10 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
       </button>
     </form>
     <div id="smart-preview" class="smart-preview" hidden></div>
-    <section class="tiles" id="tiles" aria-label="Riepilogo"></section>
     <div class="quick">
       <button type="button" class="q-spesa" data-quick="spesa">＋ Spesa</button>
       <button type="button" class="q-euro" data-quick="routine">＋ Promemoria</button>
-      <button type="button" class="q-nota" data-quick="nota">＋ Messaggio</button>
     </div>
-    <section id="board"></section>
-    <form class="composer card" id="composer">
-      <textarea name="text" rows="2" placeholder="Lascia un messaggio… (es. ti ho lasciato il pranzo in frigo)" aria-label="Messaggio"></textarea>
-      <div id="composer-photos"></div>
-      <div class="composer-row">${whenFields('today')}</div>
-      <button type="submit" class="btn primary composer-send">Lascia il messaggio</button>
-    </form>
     <section id="routines"></section>
     <section id="dinner"></section>
     <a class="gcal" href="${GOOGLE_CALENDAR}" target="_blank" rel="noopener">
@@ -88,6 +98,7 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
   const dinner = root.querySelector('#dinner');
   const routinesBox = root.querySelector('#routines');
   const tiles = root.querySelector('#tiles');
+  const msgCount = root.querySelector('#msg-count');
 
   function renderRoutines() {
     const list = dueToday(routines);
@@ -120,20 +131,19 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
     const tile = (cls, href, ico, value, label, { zero = false, alert = false } = {}) =>
       `<a class="tile ${cls}${zero ? ' zero' : ''}${alert ? ' alert' : ''}" href="${href}"><span class="tile-ico" aria-hidden="true">${ico}</span><b>${value}</b><span>${label}</span></a>`;
     tiles.innerHTML = [
-      tile('t-oggi', '#oggi/promemoria', '🔁', todo || 'Fatto', todo === 1 ? 'cosa da fare oggi' : todo ? 'cose da fare oggi' : 'per oggi', { zero: !todo }),
-      tile('t-soldi', '#oggi/messaggi', '💬', unread || 'Tutto letto', unread === 1 ? 'messaggio da leggere' : unread ? 'messaggi da leggere' : 'nella bacheca', { zero: !unread, alert: unread > 0 }),
-      tile('t-spesa', '#spesa', '🛒', toBuy || 'Niente', toBuy === 1 ? 'cosa da comprare' : toBuy ? 'cose da comprare' : 'da comprare', { zero: !toBuy }),
-      tile('t-casa', '#casa', '🔧', fix || 'Nessuna', fix === 1 ? 'riparazione aperta' : fix ? 'riparazioni aperte' : 'riparazione aperta', { zero: !fix }),
+      tile('t-oggi', '#oggi/promemoria', '🔁', todo || '✓', todo === 1 ? 'da fare oggi' : todo ? 'da fare oggi' : 'tutto fatto', { zero: !todo }),
+      tile('t-spesa', '#spesa', '🛒', toBuy || '✓', toBuy === 1 ? 'da comprare' : toBuy ? 'da comprare' : 'spesa vuota', { zero: !toBuy }),
+      tile('t-casa', '#casa', '🔧', fix || '✓', fix === 1 ? 'riparazione' : fix ? 'riparazioni' : 'casa a posto', { zero: !fix }),
     ].join('');
+    msgCount.textContent = unread ? (unread === 1 ? '1 nuovo' : `${unread} nuovi`) : '';
   }
 
-  // i riquadri "da fare" e "messaggi" scorrono alla parte giusta della pagina
+  // il riquadro "da fare" scorre alla parte giusta della pagina
   tiles.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#oggi/"]');
     if (!a) return;
     e.preventDefault();
-    const target = a.getAttribute('href') === '#oggi/promemoria' ? routinesBox : board;
-    target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    routinesBox.scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
 
   // ---- ✨ Scrivi come parli ----
@@ -240,10 +250,6 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
     const q = e.target.closest('[data-quick]')?.dataset.quick;
     if (q === 'spesa') quickShopping();
     else if (q === 'routine') editRoutine(routines, null);
-    else if (q === 'nota') {
-      textarea.focus();
-      textarea.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }
   });
 
   function quickShopping() {
@@ -294,6 +300,26 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
   });
   drawComposerPhotos();
 
+  // il campo è una riga sola; "per quando" e foto compaiono quando si scrive
+  const openComposer = () => composer.classList.add('open');
+  const maybeClose = () => {
+    if (!textarea.value.trim() && !composerPhotos.length) composer.classList.remove('open');
+  };
+  textarea.addEventListener('focus', openComposer);
+  composer.querySelector('[data-cam]').addEventListener('click', () => {
+    openComposer();
+    composerPhotosBox.querySelector('[data-add-photo]')?.click();
+  });
+  document.addEventListener('click', (e) => {
+    if (!composer.contains(e.target) && !e.target.closest('.sheet, .sheet-backdrop, .viewer')) maybeClose();
+  });
+  textarea.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      composer.requestSubmit();
+    }
+  });
+
   // il campo cresce mentre si scrive
   textarea.addEventListener('input', () => {
     textarea.style.height = 'auto';
@@ -316,20 +342,23 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
     textarea.style.height = '';
     composer.querySelector('[value=today]').checked = true;
     composer.querySelector('[name=date]').hidden = true;
+    composer.classList.remove('open');
+    textarea.blur();
     if (!w.pinned && w.for_date !== todayISO()) toast(`Messaggio lasciato per ${relDay(w.for_date).toLowerCase()}`);
   });
 
   function noteHTML(n) {
     const mine = n.author && n.author === prefs.displayName;
+    const unread = !n.done && !mine && Boolean(n.author);
     const seen = n.done
       ? `✓ Visto${n.seen_by && n.seen_by !== prefs.displayName ? ` da ${esc(n.seen_by)}` : ''}`
       : mine ? 'Segna come fatto' : 'Segna come visto';
     return `
-      <article class="note${n.done ? ' seen' : ''}${n.pinned ? ' pinned' : ''}" data-id="${esc(n.id)}">
+      <article class="note${n.done ? ' seen' : ''}${unread ? ' unread' : ''}${n.pinned ? ' pinned' : ''}" data-id="${esc(n.id)}">
         <button type="button" class="note-text" data-action="edit">${esc(n.text)}</button>
         ${n.photos?.length ? `<div class="note-photos">${stripHTML(n.photos)}</div>` : ''}
         <footer>
-          <span class="note-meta">${n.pinned ? '📌 ' : ''}${n.author ? `${esc(n.author)} · ` : ''}${esc(when(n.created_at))}</span>
+          <span class="note-meta">${unread ? '<i class="new-dot">Nuovo</i> ' : ''}${n.pinned ? '📌 ' : ''}${n.author ? `${esc(n.author)} · ` : ''}${esc(when(n.created_at))}</span>
           <button type="button" class="seen-btn" data-action="seen" aria-pressed="${Boolean(n.done)}">${seen}</button>
         </footer>
       </article>`;
@@ -372,19 +401,20 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
     const upcoming = all.filter((n) => !n.pinned && n.for_date > t).sort((a, b) => a.for_date.localeCompare(b.for_date) || byNewest(a, b));
     const past = all.filter((n) => !n.pinned && n.for_date < t && n.for_date >= addDays(t, -14)).sort((a, b) => b.for_date.localeCompare(a.for_date) || byNewest(a, b));
 
-    let html = section('📌 Messaggi fissati', pinned);
-    html += today.length
-      ? section('💬 Messaggi per oggi', today)
-      : `<div class="empty small"><p><b>💬 Nessun messaggio per oggi.</b></p><p>Scrivi qui sotto quello che l'altra persona deve sapere oggi.</p></div>`;
+    // i messaggi nuovi dell'altra persona vanno sempre in cima
+    const isNew = (n) => !n.done && Boolean(n.author) && n.author !== prefs.displayName;
+    const now = [...pinned, ...today].sort((a, b) => isNew(b) - isNew(a));
+    let html = now.length
+      ? now.map(noteHTML).join('')
+      : `<p class="msg-empty">Nessun messaggio per oggi. Scrivine uno qui sotto 👇</p>`;
 
-    const days = [...new Set(upcoming.map((n) => n.for_date))];
-    for (const d of days) html += section(relDay(d), upcoming.filter((n) => n.for_date === d));
-
+    if (upcoming.length) {
+      html += `<button type="button" class="link-btn past-toggle" data-action="next">${showNext ? 'Nascondi' : '📅 Mostra'} i messaggi per i prossimi giorni (${upcoming.length})</button>`;
+      if (showNext) for (const d of [...new Set(upcoming.map((n) => n.for_date))]) html += section(relDay(d), upcoming.filter((n) => n.for_date === d));
+    }
     if (past.length) {
       html += `<button type="button" class="link-btn past-toggle" data-action="past">${showPast ? 'Nascondi' : 'Mostra'} i messaggi dei giorni passati (${past.length})</button>`;
-      if (showPast) {
-        for (const d of [...new Set(past.map((n) => n.for_date))]) html += section(relDay(d), past.filter((n) => n.for_date === d));
-      }
+      if (showPast) for (const d of [...new Set(past.map((n) => n.for_date))]) html += section(relDay(d), past.filter((n) => n.for_date === d));
     }
     board.innerHTML = html;
     hydrate(board);
@@ -396,8 +426,9 @@ export function mountOggi(root, { notes, meals, shopping, repairs, routines }, {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const id = btn.closest('[data-id]')?.dataset.id;
-    if (btn.dataset.action === 'past') {
-      showPast = !showPast;
+    if (btn.dataset.action === 'past' || btn.dataset.action === 'next') {
+      if (btn.dataset.action === 'past') showPast = !showPast;
+      else showNext = !showNext;
       render();
     } else if (btn.dataset.action === 'seen') {
       const n = notes.get(id);
